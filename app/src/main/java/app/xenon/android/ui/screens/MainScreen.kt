@@ -131,17 +131,25 @@ fun MainScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = when (state.activeTab) {
-                        MainTab.CHATS -> "Xenon"
-                        MainTab.STATUS -> "Status"
-                        MainTab.STARRED -> "Starred"
-                        MainTab.ARCHIVED -> "Archived"
-                    },
-                    color = c.textPrimary,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = when (state.activeTab) {
+                            MainTab.CHATS -> "Xenon"
+                            MainTab.STATUS -> "Status"
+                            MainTab.STARRED -> "Starred"
+                            MainTab.ARCHIVED -> "Archived"
+                        },
+                        color = c.textPrimary,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(if (state.isRealtimeConnected) c.accent else Color(0xFFF59E0B))
+                    )
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     IconButton(onClick = onToggleHideStatus) {
                         Icon(
@@ -403,18 +411,59 @@ fun MainScreen(
                 }
 
                 MainTab.STARRED -> {
+                    var starredQuery by remember { mutableStateOf("") }
+                    val filteredStarred = remember(starredMessages, starredQuery) {
+                        val q = starredQuery.trim().lowercase()
+                        if (q.isEmpty()) starredMessages else starredMessages.filter {
+                            it.content.lowercase().contains(q) || (it.senderProfile?.realName?.lowercase()?.contains(q) == true)
+                        }
+                    }
                     if (starredMessages.isEmpty()) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
-                                text = "No starred messages yet.\nLong-press any message in a chat to star it.",
+                                text = "No starred messages yet.\nLong-press or swipe right on any message to interact.",
                                 color = c.textMuted,
                                 fontSize = 13.5.sp,
                                 lineHeight = 20.sp
                             )
                         }
                     } else {
+                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(c.bgHeader)
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Filled.Search, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Box(modifier = Modifier.weight(1f)) {
+                                    if (starredQuery.isEmpty()) {
+                                        Text("Search starred messages", color = c.textMuted, fontSize = 14.sp)
+                                    }
+                                    BasicTextField(
+                                        value = starredQuery,
+                                        onValueChange = { starredQuery = it },
+                                        singleLine = true,
+                                        textStyle = TextStyle(color = c.textPrimary, fontSize = 14.sp),
+                                        cursorBrush = SolidColor(c.accent),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                if (starredQuery.isNotEmpty()) {
+                                    Icon(
+                                        Icons.Filled.Close,
+                                        contentDescription = "Clear",
+                                        tint = c.textMuted,
+                                        modifier = Modifier.size(18.dp).clickable { starredQuery = "" }
+                                    )
+                                }
+                            }
+                        }
                         LazyColumn(modifier = Modifier.fillMaxSize()) {
-                            items(starredMessages, key = { it.id }) { msg ->
+                            items(filteredStarred, key = { it.id }) { msg ->
                                 val targetChat = if (msg.receiverId == null) "global"
                                 else if (msg.senderId == me?.id) msg.receiverId
                                 else msg.senderId

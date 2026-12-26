@@ -22,6 +22,7 @@ interface RealtimeCallbacks {
     fun onPresenceSync(onlineUserIds: Set<String>)
     fun onPresenceLeave(userId: String)
     fun onTypingBroadcast(senderId: String, target: String)
+    fun onConnectionChanged(connected: Boolean) {}
 }
 
 class SupabaseRealtime(
@@ -98,6 +99,7 @@ class SupabaseRealtime(
         webSocket?.close(1000, "Closing")
         webSocket = null
         presenceKeys.clear()
+        callbacks.onConnectionChanged(false)
     }
 
     private fun openSocket() {
@@ -114,6 +116,7 @@ class SupabaseRealtime(
         webSocket = http.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 reconnectDelayMs = 2_000L
+                callbacks.onConnectionChanged(true)
                 handler.removeCallbacks(heartbeatRunnable)
                 handler.postDelayed(heartbeatRunnable, 25_000L)
                 joinChannels()
@@ -124,10 +127,12 @@ class SupabaseRealtime(
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                callbacks.onConnectionChanged(false)
                 scheduleReconnect()
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                callbacks.onConnectionChanged(false)
                 if (code != 1000) scheduleReconnect()
             }
         })

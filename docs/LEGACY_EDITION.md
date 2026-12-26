@@ -1,10 +1,10 @@
 # Xenon Legacy Edition — Built for Old & Budget Android Devices
 
 **Package:** `app.xenon.android`  
-**Version:** `1.0.1-legacy`  
+**Version:** `1.1.0-legacy`  
 **Supported OS:** Android 7.0 Nougat through Android 15 (`minSdk 24`, `targetSdk 35`) — *tuned specifically for Android 7–9 and low-RAM devices*  
 **Architectures:** `armeabi-v7a` (32-bit ARM) and `arm64-v8a` (64-bit ARM)  
-**APK File:** `Xenon-v1.0.1-Legacy-OldDevices.apk`  
+**APK File:** `Xenon-v1.1.0-Legacy-OldDevices.apk`  
 **Web App:** [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/)
 
 ---
@@ -60,12 +60,13 @@ Every single feature from the Xenon web app and Modern Edition is included witho
 - **Status Updates** — Publish text statuses in five Xenon colors or upload photo statuses, with a 6-second fullscreen story viewer.
 - **Profile, Privacy & Themes** — Edit display name, bio, and profile photo; toggle online status visibility; switch between Dark and Light modes; and view the Admin Directory (for admin accounts).
 - **Pulsing Call Overlay** — Encrypted Voice/Video call UI matching the web experience.
+- **New in v1.1.0:** Swipe-to-reply with haptics, double-tap ❤️ quick reactions, pin messages to chat header, tap quoted reply to jump & highlight, rich text formatting (`*bold*`, `_italic_`, `~strike~`, `` `code` ``), voice playback speed (`1x` / `1.5x` / `2x`), 5 custom chat wallpapers, adjustable text size (`Small` / `Normal` / `Large`), per-chat saved drafts, native incoming message notifications, Android Share Target (`ACTION_SEND` text & images), chat transcript export, searchable Starred messages, message info timestamps/reaction count, and live Realtime connection indicator dot.
 
 ---
 
 ## Installation Instructions
 
-1. Download **`Xenon-v1.0.1-Legacy-OldDevices.apk`** on your Android device.
+1. Download **`Xenon-v1.1.0-Legacy-OldDevices.apk`** on your Android device.
 2. Tap the downloaded APK file to open the installer. If prompted, enable **Install unknown apps** for your browser or file manager.
 3. Tap **Install**, then launch **Xenon** and tap **Continue with Google**.
 4. Make sure `xenon://login-callback` is registered in your Supabase project's **Authentication → URL Configuration → Redirect URLs**.

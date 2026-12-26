@@ -1,10 +1,10 @@
 # Xenon Modern Edition — Built for New & Flagship Android Devices
 
 **Package:** `app.xenon.android`  
-**Version:** `1.0.1-modern`  
+**Version:** `1.1.0-modern`  
 **Supported OS:** Android 7.0 Nougat through Android 15 (`minSdk 24`, `targetSdk 35`) — *tuned specifically for Android 10–15 and high-spec devices*  
 **Architectures:** `armeabi-v7a` (32-bit ARM) and `arm64-v8a` (64-bit ARM)  
-**APK File:** `Xenon-v1.0.1-Modern-NewDevices.apk`  
+**APK File:** `Xenon-v1.1.0-Modern-NewDevices.apk`  
 **Web App:** [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/)
 
 ---
@@ -60,12 +60,13 @@ Both editions share the exact same Jetpack Compose screens, Supabase Realtime pr
 - **Status Updates & Story Viewer** — Create text statuses across all five Xenon background themes or upload high-resolution photo statuses, and view updates with a smooth 6-second progress bar.
 - **Profile, Privacy & Theme Switching** — Update display name, about/bio, and profile photo; toggle online status visibility; switch instantly between Dark Mode and Light Mode; and access the Admin Directory (for admin accounts).
 - **Pulsing Call Overlay** — Encrypted Voice and Video call UI matching the web app.
+- **New in v1.1.0:** Swipe-to-reply with haptics, double-tap ❤️ quick reactions, pin messages to chat header, tap quoted reply to jump & highlight, rich text formatting (`*bold*`, `_italic_`, `~strike~`, `` `code` ``), voice playback speed (`1x` / `1.5x` / `2x`), 5 custom chat wallpapers, adjustable text size (`Small` / `Normal` / `Large`), per-chat saved drafts, native incoming message notifications, Android Share Target (`ACTION_SEND` text & images), chat transcript export, searchable Starred messages, message info timestamps/reaction count, and live Realtime connection indicator dot.
 
 ---
 
 ## Installation Instructions
 
-1. Download **`Xenon-v1.0.1-Modern-NewDevices.apk`** on any Android 7.0–15 phone (optimized for Android 10+ / 4 GB+ RAM).
+1. Download **`Xenon-v1.1.0-Modern-NewDevices.apk`** on any Android 7.0–15 phone (optimized for Android 10+ / 4 GB+ RAM).
 2. Open the APK from your notifications or file manager. If prompted, allow **Install unknown apps** for your browser/Downloads app.
 3. Tap **Install**, launch **Xenon**, and tap **Continue with Google**.
 4. Ensure `xenon://login-callback` is present in your Supabase project's **Authentication → URL Configuration → Redirect URLs**.

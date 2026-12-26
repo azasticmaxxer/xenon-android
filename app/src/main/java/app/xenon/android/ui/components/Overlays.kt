@@ -15,8 +15,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Forward
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -40,10 +42,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.xenon.android.BuildConfig
 import app.xenon.android.data.*
 import app.xenon.android.ui.theme.LocalXenonColors
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,10 +57,12 @@ fun MessageActionsSheet(
     message: MessageItem,
     isMine: Boolean,
     isStarred: Boolean,
+    isPinnedInChat: Boolean,
     onReact: (String) -> Unit,
     onReply: () -> Unit,
     onForward: () -> Unit,
     onToggleStar: () -> Unit,
+    onTogglePinInChat: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onCopied: () -> Unit,
@@ -63,6 +71,10 @@ fun MessageActionsSheet(
     val c = LocalXenonColors.current
     val clipboard = LocalClipboardManager.current
     val isPoll = message.parsePoll() != null
+    val sentTimeLabel = remember(message.createdAtMs) {
+        SimpleDateFormat("MMM d, yyyy · HH:mm", Locale.getDefault()).format(Date(message.createdAtMs))
+    }
+    val reactionCount = remember(message.reactions) { message.reactions.values.sumOf { it.size } }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -90,6 +102,12 @@ fun MessageActionsSheet(
                 }
                 HorizontalDivider(color = c.border, thickness = 1.dp)
             }
+            Text(
+                text = "Sent $sentTimeLabel" + if (reactionCount > 0) " · $reactionCount reaction(s)" else "",
+                color = c.textMuted,
+                fontSize = 11.5.sp,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+            )
             SheetRow("Reply", Icons.AutoMirrored.Filled.Reply) { onReply(); onDismiss() }
             SheetRow("Forward", Icons.AutoMirrored.Filled.Forward) { onForward(); onDismiss() }
             SheetRow("Copy", Icons.Filled.ContentCopy) {
@@ -97,6 +115,7 @@ fun MessageActionsSheet(
                 onCopied()
                 onDismiss()
             }
+            SheetRow(if (isPinnedInChat) "Unpin message" else "Pin to chat", Icons.Filled.PushPin) { onTogglePinInChat(); onDismiss() }
             SheetRow(if (isStarred) "Unstar" else "Star", Icons.Filled.Star) { onToggleStar(); onDismiss() }
             if (isMine && !isPoll && message.mediaUrl.isNullOrBlank()) {
                 SheetRow("Edit", Icons.Filled.Edit) { onEdit(); onDismiss() }
@@ -302,7 +321,14 @@ fun CreatePollDialog(
 fun ProfileSettingsDialog(
     user: UserProfile,
     isDarkMode: Boolean,
+    wallpaper: ChatWallpaper,
+    fontScale: FontScale,
+    notificationsEnabled: Boolean,
+    isRealtimeConnected: Boolean,
     onSetDarkMode: (Boolean) -> Unit,
+    onSetWallpaper: (ChatWallpaper) -> Unit,
+    onSetFontScale: (FontScale) -> Unit,
+    onSetNotifications: (Boolean) -> Unit,
     onSave: (String, String) -> Unit,
     onPickPhoto: (Uri) -> Unit,
     onLogout: () -> Unit,
@@ -320,7 +346,13 @@ fun ProfileSettingsDialog(
         containerColor = c.bgHeader,
         title = { Text("Profile & Settings", color = c.textPrimary, fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 460.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -342,8 +374,15 @@ fun ProfileSettingsDialog(
                     Column {
                         Text(user.realName, color = c.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                         Text("@${user.username}", color = c.textMuted, fontSize = 12.5.sp)
+                        Text(
+                            text = if (isRealtimeConnected) "Realtime: Connected" else "Realtime: Reconnecting...",
+                            color = if (isRealtimeConnected) c.accent else Color(0xFFF59E0B),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
+
                 Text("APPEARANCE", color = c.textMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(true to "Dark Mode", false to "Light Mode").forEach { (dark, label) ->
@@ -362,6 +401,59 @@ fun ProfileSettingsDialog(
                         }
                     }
                 }
+
+                Text("CHAT WALLPAPER", color = c.textMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    ChatWallpaper.entries.forEach { wp ->
+                        val active = wp == wallpaper
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(34.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(if (isDarkMode) wp.darkBg else wp.lightBg))
+                                .border(if (active) 2.dp else 1.dp, if (active) c.accent else c.border, RoundedCornerShape(8.dp))
+                                .clickable { onSetWallpaper(wp) }
+                        )
+                    }
+                }
+                Text(wallpaper.label, color = c.textMuted, fontSize = 11.sp)
+
+                Text("MESSAGE TEXT SIZE", color = c.textMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    FontScale.entries.forEach { fs ->
+                        val active = fs == fontScale
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (active) Color(0x2800A884) else c.bgInput)
+                                .border(1.5.dp, if (active) c.accent else c.border, RoundedCornerShape(8.dp))
+                                .clickable { onSetFontScale(fs) }
+                                .padding(vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(fs.label, color = c.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Message Notifications", color = c.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                        Text("Alert on new incoming messages", color = c.textMuted, fontSize = 11.sp)
+                    }
+                    Switch(
+                        checked = notificationsEnabled,
+                        onCheckedChange = onSetNotifications,
+                        colors = SwitchDefaults.colors(checkedTrackColor = c.accent)
+                    )
+                }
+
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -389,6 +481,13 @@ fun ProfileSettingsDialog(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                Text(
+                    text = "Xenon v${BuildConfig.VERSION_NAME} · ${BuildConfig.DEVICE_EDITION}",
+                    color = c.textMuted,
+                    fontSize = 11.sp
+                )
+
                 TextButton(onClick = { onDismiss(); onLogout() }) {
                     Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = c.danger, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
@@ -402,6 +501,59 @@ fun ProfileSettingsDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = c.accent)
             ) { Text("Save", color = Color.White) }
         },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = c.textMuted) }
+        }
+    )
+}
+
+@Composable
+fun ShareTargetDialog(
+    profiles: List<UserProfile>,
+    currentUserId: String,
+    share: PendingShare,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val c = LocalXenonColors.current
+    val targets = remember(profiles, currentUserId) {
+        listOf(UserProfile("global", "Global Chat", "public")) + profiles.filter { it.id != currentUserId }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.bgHeader,
+        title = { Text("Share to Xenon", color = c.textPrimary, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                Text(
+                    text = if (share.imageUri != null) "Shared image" else share.text.orEmpty(),
+                    color = c.textMuted,
+                    fontSize = 12.5.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(bottom = 10.dp)
+                )
+                LazyColumn {
+                    items(targets, key = { it.id }) { target ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(target.id); onDismiss() }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            UserAvatar(avatarUrl = target.avatarUrl, size = 36.dp, isGlobal = target.id == "global")
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(target.realName, color = c.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+                                Text("@${target.username}", color = c.textMuted, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel", color = c.textMuted) }
         }

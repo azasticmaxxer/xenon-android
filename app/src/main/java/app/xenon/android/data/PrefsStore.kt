@@ -85,13 +85,24 @@ class PrefsStore(context: Context) {
                     clearedMap[k] = cObj.optLong(k, 0L)
                 }
             }
+            val pinnedMsgMap = mutableMapOf<String, String>()
+            val pObj = j.optJSONObject("pinnedMessages")
+            if (pObj != null) {
+                val keys = pObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = pObj.optString(k)
+                    if (v.isNotBlank()) pinnedMsgMap[k] = v
+                }
+            }
             ChatPrefs(
                 starred = strSet("starred"),
                 pinned = strSet("pinned"),
                 muted = strSet("muted"),
                 archived = strSet("archived"),
                 blocked = strSet("blocked"),
-                clearedAt = clearedMap
+                clearedAt = clearedMap,
+                pinnedMessages = pinnedMsgMap
             )
         } catch (_: Exception) {
             ChatPrefs()
@@ -109,7 +120,41 @@ class PrefsStore(context: Context) {
             put("clearedAt", JSONObject().apply {
                 chatPrefs.clearedAt.forEach { (k, v) -> put(k, v) }
             })
+            put("pinnedMessages", JSONObject().apply {
+                chatPrefs.pinnedMessages.forEach { (k, v) -> put(k, v) }
+            })
         }
         prefs.edit().putString("xenon_wa_prefs_$userId", j.toString()).apply()
+    }
+
+    fun loadWallpaper(): ChatWallpaper {
+        val raw = prefs.getString("chat_wallpaper", ChatWallpaper.CLASSIC_DOTS.name)
+        return runCatching { ChatWallpaper.valueOf(raw ?: "") }.getOrDefault(ChatWallpaper.CLASSIC_DOTS)
+    }
+
+    fun saveWallpaper(wallpaper: ChatWallpaper) {
+        prefs.edit().putString("chat_wallpaper", wallpaper.name).apply()
+    }
+
+    fun loadFontScale(): FontScale {
+        val raw = prefs.getString("font_scale", FontScale.NORMAL.name)
+        return runCatching { FontScale.valueOf(raw ?: "") }.getOrDefault(FontScale.NORMAL)
+    }
+
+    fun saveFontScale(scale: FontScale) {
+        prefs.edit().putString("font_scale", scale.name).apply()
+    }
+
+    fun loadNotificationsEnabled(): Boolean = prefs.getBoolean("notifications_enabled", true)
+
+    fun saveNotificationsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("notifications_enabled", enabled).apply()
+    }
+
+    fun loadDraft(chatId: String): String = prefs.getString("draft_$chatId", "") ?: ""
+
+    fun saveDraft(chatId: String, text: String) {
+        if (text.isBlank()) prefs.edit().remove("draft_$chatId").apply()
+        else prefs.edit().putString("draft_$chatId", text).apply()
     }
 }

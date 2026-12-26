@@ -4,12 +4,28 @@
 
 To give every phone the best possible experience without sacrificing features, Xenon ships in **two separate, purpose-tuned release editions** compiled from the same unified codebase:
 
-## Direct APK Downloads (v1.0.1)
+## Direct APK Downloads (v1.1.0)
 
-**Both editions now install and run on Android 7.0 through Android 15 (`minSdk 24`, `armeabi-v7a` + `arm64-v8a`)** — including the **Vivo Y91**! The difference is strictly how each build is tuned for memory, image fidelity, caching, and responsiveness:
+**Both editions install and run on Android 7.0 through Android 15 (`minSdk 24`, `armeabi-v7a` + `arm64-v8a`)** — including the **Vivo Y91**! The difference is strictly how each build is tuned for memory, image fidelity, caching, and responsiveness:
 
-- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.0.1-Legacy-OldDevices.apk`](https://github.com/azasticmaxxer/xenon-android/raw/main/releases/Xenon-v1.0.1-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
-- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.0.1-Modern-NewDevices.apk`](https://github.com/azasticmaxxer/xenon-android/raw/main/releases/Xenon-v1.0.1-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
+- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.1.0-Legacy-OldDevices.apk`](https://github.com/azasticmaxxer/xenon-android/raw/main/releases/Xenon-v1.1.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
+- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.1.0-Modern-NewDevices.apk`](https://github.com/azasticmaxxer/xenon-android/raw/main/releases/Xenon-v1.1.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
+
+### What's New in v1.1.0
+- **Swipe-to-Reply & Haptic Feedback** — Swipe right on any bubble to reply instantly with subtle haptics on reply, send, and voice record.
+- **Double-Tap to ❤️ React** — Double-tap any message to toggle a quick heart reaction.
+- **Pin Messages to Chat** — Pin important messages to a clickable top banner that jumps straight to the message and highlights it.
+- **Jump-to-Quote** — Tap any quoted reply preview inside a bubble to scroll directly to the original message with a flash highlight.
+- **Rich Text Formatting** — Supports `*bold*`, `_italic_`, `~strikethrough~`, and `` `code` `` alongside clickable links.
+- **Voice Note Speed Toggle** — Play voice messages at **`1x` / `1.5x` / `2x`** speed.
+- **Custom Chat Wallpapers** — 5 built-in themes (Classic Dots, Solid Clean, Emerald Night, Midnight Indigo, Sunset Slate).
+- **Adjustable Text Size** — Choose `Small`, `Normal`, or `Large` message text in Settings.
+- **Per-Chat Draft Persistence** — Unsent drafts are saved automatically per conversation.
+- **Native Message Notifications** — Incoming message alerts (with Android 13+ permission handling and mute/active-chat suppression) that open the exact chat when tapped.
+- **Android Share Target** — Share text, links, or images from other apps straight into any Xenon chat.
+- **Chat Export** — Export any conversation transcript as text via the Android Share Sheet.
+- **Search Starred Messages** & **Message Info** (exact date/time + reaction count inside the action sheet).
+- **Live Realtime Status Dot** — Green when connected, amber while reconnecting, plus edition & version badge in Settings.
 
 ## Web App
 

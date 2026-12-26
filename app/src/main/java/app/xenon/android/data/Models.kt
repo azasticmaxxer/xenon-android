@@ -144,7 +144,27 @@ data class ChatPrefs(
     val muted: Set<String> = emptySet(),
     val archived: Set<String> = emptySet(),
     val blocked: Set<String> = emptySet(),
-    val clearedAt: Map<String, Long> = emptyMap()
+    val clearedAt: Map<String, Long> = emptyMap(),
+    val pinnedMessages: Map<String, String> = emptyMap()
+)
+
+enum class ChatWallpaper(val label: String, val darkBg: Long, val lightBg: Long, val showDots: Boolean) {
+    CLASSIC_DOTS("Classic Dots", 0xFF0B141AL, 0xFFEFEAE2L, true),
+    SOLID("Solid Clean", 0xFF0E161CL, 0xFFF3F0E9L, false),
+    EMERALD("Emerald Night", 0xFF061B18L, 0xFFE1F3EEL, true),
+    INDIGO("Midnight Indigo", 0xFF0C1224L, 0xFFE6EAF7L, true),
+    SLATE("Sunset Slate", 0xFF1A1423L, 0xFFF4EBF0L, true)
+}
+
+enum class FontScale(val label: String, val sp: Float) {
+    SMALL("Small", 13f),
+    NORMAL("Normal", 14.5f),
+    LARGE("Large", 16.5f)
+}
+
+data class PendingShare(
+    val text: String? = null,
+    val imageUri: android.net.Uri? = null
 )
 
 data class ChatListRow(

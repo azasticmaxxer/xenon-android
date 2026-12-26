@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,6 +30,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -40,9 +42,12 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,6 +88,9 @@ fun ChatScreen(
     onToggleArchive: () -> Unit,
     onToggleBlock: () -> Unit,
     onClearChat: () -> Unit,
+    onExportChat: () -> Unit,
+    onUnpinMessage: () -> Unit,
+    onSetReply: (MessageItem) -> Unit,
     onClearReply: () -> Unit,
     onMessageLongPress: (MessageItem) -> Unit,
     onToggleReaction: (String, String) -> Unit,
@@ -92,10 +100,13 @@ fun ChatScreen(
     onUploadVoiceBytes: (ByteArray) -> Unit,
     onLoadGifs: (String) -> Unit,
     onSendGif: (GiphyItem) -> Unit,
+    onLoadDraft: (String) -> String,
+    onSaveDraft: (String, String) -> Unit,
     onToast: (String) -> Unit
 ) {
     val c = LocalXenonColors.current
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val me = state.currentUser
     val isGlobal = chatId == "global"
@@ -127,6 +138,11 @@ fun ChatScreen(
     }
 
     val messageById = remember(state.messages) { state.messages.associateBy { it.id } }
+    val pinnedMessage = remember(state.chatPrefs.pinnedMessages, chatId, messageById) {
+        state.chatPrefs.pinnedMessages[chatId]?.let { messageById[it] }
+    }
+    var highlightedMsgId by remember { mutableStateOf<String?>(null) }
+
     val listState = rememberLazyListState()
     val showScrollBottom by remember {
         derivedStateOf {
@@ -142,7 +158,14 @@ fun ChatScreen(
         }
     }
 
-    var draft by remember(chatId) { mutableStateOf("") }
+    LaunchedEffect(highlightedMsgId) {
+        if (highlightedMsgId != null) {
+            delay(1400)
+            highlightedMsgId = null
+        }
+    }
+
+    var draft by remember(chatId) { mutableStateOf(onLoadDraft(chatId)) }
     var menuExpanded by remember { mutableStateOf(false) }
     var showAttachMenu by remember { mutableStateOf(false) }
     var showEmojiPicker by remember { mutableStateOf(false) }
@@ -152,6 +175,16 @@ fun ChatScreen(
     var recorderRef by remember { mutableStateOf<MediaRecorder?>(null) }
     var voiceFileRef by remember { mutableStateOf<File?>(null) }
     var cameraUriRef by remember { mutableStateOf<Uri?>(null) }
+
+    fun jumpToMessage(targetId: String) {
+        val idx = filteredMessages.indexOfFirst { it.id == targetId }
+        if (idx >= 0) {
+            scope.launch {
+                listState.animateScrollToItem(idx)
+                highlightedMsgId = targetId
+            }
+        }
+    }
 
     LaunchedEffect(showGifPicker, gifQuery) {
         if (showGifPicker) {
@@ -352,6 +385,10 @@ fun ChatScreen(
                                 onClick = { menuExpanded = false; onToggleArchive() }
                             )
                             DropdownMenuItem(
+                                text = { Text("Export chat", color = c.textPrimary) },
+                                onClick = { menuExpanded = false; onExportChat() }
+                            )
+                            DropdownMenuItem(
                                 text = { Text("Clear chat", color = c.danger) },
                                 onClick = { menuExpanded = false; onClearChat() }
                             )
@@ -390,6 +427,33 @@ fun ChatScreen(
                         )
                     }
                 }
+                if (pinnedMessage != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(c.bgInput.copy(alpha = 0.88f))
+                            .clickable { jumpToMessage(pinnedMessage.id) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.PushPin, contentDescription = null, tint = c.accent, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = pinnedMessage.parsePoll()?.let { "Poll: ${it.question}" } ?: pinnedMessage.content,
+                            color = c.textPrimary,
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            Icons.Filled.Close,
+                            contentDescription = "Unpin message",
+                            tint = c.textMuted,
+                            modifier = Modifier.size(16.dp).clickable(onClick = onUnpinMessage)
+                        )
+                    }
+                }
                 if (state.isUploading) {
                     LinearProgressIndicator(
                         color = c.accent,
@@ -401,38 +465,41 @@ fun ChatScreen(
             }
         }
     ) { padding ->
+        val wallpaperBg = Color(if (c.isDark) state.wallpaper.darkBg else state.wallpaper.lightBg)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .imePadding()
-                .background(c.bgChat)
+                .background(wallpaperBg)
         ) {
-            // Cached dot wallpaper pattern matching web radial-gradient
-            val dotColor = c.chatPattern
-            Spacer(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .drawWithCache {
-                        val step = app.xenon.android.BuildConfig.WALLPAPER_STEP_DP.dp.toPx()
-                        val radius = 1.2.dp.toPx()
-                        val points = mutableListOf<Offset>()
-                        var y = step / 2f
-                        while (y < size.height) {
-                            var x = step / 2f
-                            while (x < size.width) {
-                                points.add(Offset(x, y))
-                                x += step
+            // Cached dot wallpaper pattern (respects selected wallpaper preset)
+            if (state.wallpaper.showDots) {
+                val dotColor = c.chatPattern
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawWithCache {
+                            val step = app.xenon.android.BuildConfig.WALLPAPER_STEP_DP.dp.toPx()
+                            val radius = 1.2.dp.toPx()
+                            val points = mutableListOf<Offset>()
+                            var y = step / 2f
+                            while (y < size.height) {
+                                var x = step / 2f
+                                while (x < size.width) {
+                                    points.add(Offset(x, y))
+                                    x += step
+                                }
+                                y += step
                             }
-                            y += step
-                        }
-                        onDrawBehind {
-                            for (p in points) {
-                                drawCircle(dotColor, radius = radius, center = p)
+                            onDrawBehind {
+                                for (p in points) {
+                                    drawCircle(dotColor, radius = radius, center = p)
+                                }
                             }
                         }
-                    }
-            )
+                )
+            }
 
             Column(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.weight(1f)) {
@@ -451,116 +518,170 @@ fun ChatScreen(
                             val quoted = msg.replyToId?.let { messageById[it] }
                             val poll = remember(msg.content) { msg.parsePoll() }
 
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                if (showChip) {
+                            val isHighlighted = highlightedMsgId == msg.id
+                            var swipeOffsetX by remember(msg.id) { mutableFloatStateOf(0f) }
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(if (isHighlighted) c.accent.copy(alpha = 0.22f) else Color.Transparent)
+                                    .pointerInput(msg.id) {
+                                        detectHorizontalDragGestures(
+                                            onDragEnd = {
+                                                if (swipeOffsetX > 90f) {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    onSetReply(msg)
+                                                }
+                                                swipeOffsetX = 0f
+                                            },
+                                            onDragCancel = { swipeOffsetX = 0f },
+                                            onHorizontalDrag = { _, dragAmount ->
+                                                val next = (swipeOffsetX + dragAmount).coerceIn(0f, 130f)
+                                                swipeOffsetX = next
+                                            }
+                                        )
+                                    }
+                            ) {
+                                if (swipeOffsetX > 18f) {
                                     Box(
                                         modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 8.dp),
+                                            .align(Alignment.CenterStart)
+                                            .padding(start = 12.dp)
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(c.bgHeader.copy(alpha = (swipeOffsetX / 90f).coerceIn(0.2f, 1f))),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(c.dateChipBg)
-                                                .padding(horizontal = 12.dp, vertical = 4.dp)
-                                        ) {
-                                            Text(chip, color = c.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                                        }
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.Reply,
+                                            contentDescription = "Reply",
+                                            tint = if (swipeOffsetX > 90f) c.accent else c.textSecondary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
                                     }
                                 }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
-                                    verticalAlignment = Alignment.Bottom
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .offset { IntOffset(swipeOffsetX.toInt(), 0) }
                                 ) {
-                                    if (!isMine && isGlobal) {
-                                        UserAvatar(avatarUrl = msg.senderProfile?.avatarUrl, size = 28.dp)
-                                        Spacer(Modifier.width(6.dp))
+                                    if (showChip) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 8.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(c.dateChipBg)
+                                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                                            ) {
+                                                Text(chip, color = c.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                            }
+                                        }
                                     }
 
-                                    Column(
-                                        horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
-                                        modifier = Modifier.widthIn(max = 300.dp)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
+                                        verticalAlignment = Alignment.Bottom
                                     ) {
-                                        val bubbleShape = RoundedCornerShape(
-                                            topStart = if (!isMine) 2.dp else 10.dp,
-                                            topEnd = if (isMine) 2.dp else 10.dp,
-                                            bottomStart = 10.dp,
-                                            bottomEnd = 10.dp
-                                        )
-                                        Column(
-                                            modifier = Modifier
-                                                .clip(bubbleShape)
-                                                .background(if (isMine) c.bubbleOut else c.bubbleIn)
-                                                .combinedClickable(
-                                                    onClick = {},
-                                                    onLongClick = { onMessageLongPress(msg) }
-                                                )
-                                                .padding(horizontal = 10.dp, vertical = 7.dp)
-                                        ) {
-                                            if (quoted != null) {
-                                                Column(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(bottom = 5.dp)
-                                                        .clip(RoundedCornerShape(6.dp))
-                                                        .background(c.quoteBg)
-                                                        .border(width = 0.dp, color = Color.Transparent)
-                                                        .padding(start = 3.dp)
-                                                        .background(c.accent)
-                                                        .padding(start = 3.dp)
-                                                        .background(c.quoteBg)
-                                                        .padding(horizontal = 8.dp, vertical = 5.dp)
-                                                ) {
-                                                    Text(
-                                                        text = quoted.senderProfile?.realName ?: "User",
-                                                        color = c.accent,
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Bold
-                                                    )
-                                                    Text(
-                                                        text = quoted.content,
-                                                        color = c.textSecondary,
-                                                        fontSize = 12.sp,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            }
+                                        if (!isMine && isGlobal) {
+                                            UserAvatar(avatarUrl = msg.senderProfile?.avatarUrl, size = 28.dp)
+                                            Spacer(Modifier.width(6.dp))
+                                        }
 
-                                            if (!isMine && isGlobal) {
-                                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 2.dp)) {
-                                                    Text(
-                                                        text = msg.senderProfile?.realName ?: "User",
-                                                        color = c.accent,
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.SemiBold
+                                        Column(
+                                            horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
+                                            modifier = Modifier.widthIn(max = 300.dp)
+                                        ) {
+                                            val bubbleShape = RoundedCornerShape(
+                                                topStart = if (!isMine) 2.dp else 10.dp,
+                                                topEnd = if (isMine) 2.dp else 10.dp,
+                                                bottomStart = 10.dp,
+                                                bottomEnd = 10.dp
+                                            )
+                                            Column(
+                                                modifier = Modifier
+                                                    .clip(bubbleShape)
+                                                    .background(if (isMine) c.bubbleOut else c.bubbleIn)
+                                                    .combinedClickable(
+                                                        onClick = {},
+                                                        onDoubleClick = {
+                                                            if (poll == null) {
+                                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                onToggleReaction(msg.id, "❤️")
+                                                            }
+                                                        },
+                                                        onLongClick = { onMessageLongPress(msg) }
                                                     )
-                                                    if (msg.senderProfile?.isAdmin == true) {
-                                                        Spacer(Modifier.width(6.dp))
-                                                        Text("Admin", color = c.accent.copy(alpha = 0.78f), fontSize = 10.sp)
+                                                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                                            ) {
+                                                if (quoted != null) {
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(bottom = 5.dp)
+                                                            .clip(RoundedCornerShape(6.dp))
+                                                            .background(c.quoteBg)
+                                                            .clickable { jumpToMessage(quoted.id) }
+                                                            .padding(start = 3.dp)
+                                                            .background(c.accent)
+                                                            .padding(start = 3.dp)
+                                                            .background(c.quoteBg)
+                                                            .padding(horizontal = 8.dp, vertical = 5.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = quoted.senderProfile?.realName ?: "User",
+                                                            color = c.accent,
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.Bold
+                                                        )
+                                                        Text(
+                                                            text = quoted.content,
+                                                            color = c.textSecondary,
+                                                            fontSize = 12.sp,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
                                                     }
                                                 }
-                                            }
 
-                                            if (poll != null && me != null) {
-                                                PollBubbleContent(
-                                                    poll = poll,
-                                                    reactions = msg.reactions,
-                                                    currentUserId = me.id,
-                                                    onVote = { idx -> onToggleReaction(msg.id, "opt_$idx") }
-                                                )
-                                            } else {
-                                                val mediaUrl = msg.mediaUrl
-                                                val mt = msg.mediaType.orEmpty()
-                                                if (msg.content.isNotBlank() && !(mediaUrl != null && (msg.content == "Sent image" || msg.content == "GIF" || msg.content == "Voice message"))) {
-                                                    LinkifiedMessageText(
-                                                        text = msg.content,
-                                                        color = c.textPrimary,
-                                                        linkColor = c.checkColor
+                                                if (!isMine && isGlobal) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 2.dp)) {
+                                                        Text(
+                                                            text = msg.senderProfile?.realName ?: "User",
+                                                            color = c.accent,
+                                                            fontSize = 12.sp,
+                                                            fontWeight = FontWeight.SemiBold
+                                                        )
+                                                        if (msg.senderProfile?.isAdmin == true) {
+                                                            Spacer(Modifier.width(6.dp))
+                                                            Text("Admin", color = c.accent.copy(alpha = 0.78f), fontSize = 10.sp)
+                                                        }
+                                                    }
+                                                }
+
+                                                if (poll != null && me != null) {
+                                                    PollBubbleContent(
+                                                        poll = poll,
+                                                        reactions = msg.reactions,
+                                                        currentUserId = me.id,
+                                                        onVote = { idx -> onToggleReaction(msg.id, "opt_$idx") }
                                                     )
+                                                } else {
+                                                    val mediaUrl = msg.mediaUrl
+                                                    val mt = msg.mediaType.orEmpty()
+                                                    if (msg.content.isNotBlank() && !(mediaUrl != null && (msg.content == "Sent image" || msg.content == "GIF" || msg.content == "Voice message"))) {
+                                                        LinkifiedMessageText(
+                                                            text = msg.content,
+                                                            color = c.textPrimary,
+                                                            linkColor = c.checkColor,
+                                                            fontSizeSp = state.fontScale.sp
+                                                        )
                                                 }
                                                 if (!mediaUrl.isNullOrBlank()) {
                                                     when {
@@ -665,6 +786,7 @@ fun ChatScreen(
                                         }
                                     }
                                 }
+                            }
                             }
                         }
                     }
@@ -902,10 +1024,11 @@ fun ChatScreen(
                                         value = draft,
                                         onValueChange = {
                                             draft = it
+                                            onSaveDraft(chatId, it)
                                             onTyping()
                                         },
                                         maxLines = 4,
-                                        textStyle = TextStyle(color = c.textPrimary, fontSize = 14.5.sp),
+                                        textStyle = TextStyle(color = c.textPrimary, fontSize = state.fontScale.sp.sp),
                                         cursorBrush = SolidColor(c.accent),
                                         modifier = Modifier.fillMaxWidth()
                                     )
@@ -945,7 +1068,9 @@ fun ChatScreen(
                                         .clickable {
                                             val text = draft
                                             draft = ""
+                                            onSaveDraft(chatId, "")
                                             showEmojiPicker = false
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onSendMessage(text)
                                         },
                                     contentAlignment = Alignment.Center
@@ -961,6 +1086,7 @@ fun ChatScreen(
                                         .pointerInput(Unit) {
                                             detectTapGestures(
                                                 onPress = {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                                     startRecording()
                                                     tryAwaitRelease()
                                                     stopRecordingAndSend()

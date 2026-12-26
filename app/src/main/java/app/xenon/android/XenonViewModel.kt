@@ -50,7 +50,12 @@ data class XenonUiState(
     val activeCall: ActiveCall? = null,
     val mediaViewer: MediaViewerPayload? = null,
     val gifs: List<GiphyItem> = emptyList(),
-    val isLoadingGifs: Boolean = false
+    val isLoadingGifs: Boolean = false,
+    val wallpaper: ChatWallpaper = ChatWallpaper.CLASSIC_DOTS,
+    val fontScale: FontScale = FontScale.NORMAL,
+    val notificationsEnabled: Boolean = true,
+    val isRealtimeConnected: Boolean = false,
+    val pendingShare: PendingShare? = null
 )
 
 class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallbacks {
@@ -58,7 +63,14 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
     private val client = SupabaseClient()
     private val realtime = SupabaseRealtime(client.http, client.baseUrl, client.apiKey, this)
 
-    private val _state = MutableStateFlow(XenonUiState(isDarkMode = store.loadDarkMode()))
+    private val _state = MutableStateFlow(
+        XenonUiState(
+            isDarkMode = store.loadDarkMode(),
+            wallpaper = store.loadWallpaper(),
+            fontScale = store.loadFontScale(),
+            notificationsEnabled = store.loadNotificationsEnabled()
+        )
+    )
     val state: StateFlow<XenonUiState> = _state.asStateFlow()
 
     private var session: AuthSession? = null
@@ -66,6 +78,7 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
     private var realtimeStarted = false
 
     init {
+        NotificationHelper.ensureChannel(app)
         restoreSession()
         startTypingSweeper()
     }
@@ -750,6 +763,96 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
         }
     }
 
+    fun setWallpaper(wallpaper: ChatWallpaper) {
+        store.saveWallpaper(wallpaper)
+        _state.update { it.copy(wallpaper = wallpaper) }
+        showToast("Wallpaper: ${wallpaper.label}")
+    }
+
+    fun setFontScale(scale: FontScale) {
+        store.saveFontScale(scale)
+        _state.update { it.copy(fontScale = scale) }
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        store.saveNotificationsEnabled(enabled)
+        _state.update { it.copy(notificationsEnabled = enabled) }
+        showToast(if (enabled) "Notifications enabled" else "Notifications paused")
+    }
+
+    fun togglePinnedMessage(chatId: String, messageId: String) {
+        val current = _state.value.chatPrefs.pinnedMessages[chatId]
+        val unpin = current == messageId
+        mutatePrefs { p ->
+            val next = if (unpin) p.pinnedMessages - chatId else p.pinnedMessages + (chatId to messageId)
+            p.copy(pinnedMessages = next)
+        }
+        showToast(if (unpin) "Message unpinned" else "Message pinned")
+    }
+
+    fun unpinMessage(chatId: String) {
+        mutatePrefs { p -> p.copy(pinnedMessages = p.pinnedMessages - chatId) }
+        showToast("Message unpinned")
+    }
+
+    fun loadDraft(chatId: String): String = store.loadDraft(chatId)
+
+    fun saveDraft(chatId: String, text: String) {
+        store.saveDraft(chatId, text)
+    }
+
+    fun setPendingShare(share: PendingShare?) {
+        _state.update { it.copy(pendingShare = share) }
+    }
+
+    fun consumePendingShareIntoChat(context: Context, chatId: String) {
+        val share = _state.value.pendingShare ?: return
+        _state.update { it.copy(pendingShare = null) }
+        openChat(chatId)
+        if (!share.text.isNullOrBlank()) {
+            sendTextMessage(share.text)
+        }
+        if (share.imageUri != null) {
+            uploadAndSendUri(context, share.imageUri, "image", null)
+        }
+    }
+
+    fun exportChatTranscript(context: Context, chatId: String) {
+        val s = _state.value
+        val meId = s.currentUser?.id
+        val isGlobal = chatId == "global"
+        val title = if (isGlobal) "Global Chat" else (s.profiles.find { it.id == chatId }?.realName ?: "Chat")
+        val cleared = s.chatPrefs.clearedAt[chatId] ?: 0L
+        val msgs = s.messages.filter { m ->
+            m.createdAtMs > cleared && (
+                if (isGlobal) m.receiverId == null
+                else (m.senderId == chatId && m.receiverId == meId) || (m.senderId == meId && m.receiverId == chatId)
+            )
+        }
+        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+        val sb = StringBuilder("Xenon Chat Export — $title\n")
+        sb.append("Exported: ${sdf.format(Date())}\n")
+        sb.append("Messages: ${msgs.size}\n\n")
+        msgs.forEach { m ->
+            val who = if (m.senderId == meId) "You" else (m.senderProfile?.realName ?: "User")
+            val body = m.parsePoll()?.let { "[Poll] ${it.question}: ${it.options.joinToString(" | ")}" } ?: m.content
+            sb.append("[${sdf.format(Date(m.createdAtMs))}] $who: $body\n")
+        }
+        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_SUBJECT, "Xenon Chat — $title")
+            putExtra(android.content.Intent.EXTRA_TEXT, sb.toString())
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching {
+            context.startActivity(
+                android.content.Intent.createChooser(intent, "Export chat").apply {
+                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
+        }
+    }
+
     // Realtime callbacks
     override fun onMessageInsert(record: JSONObject) {
         viewModelScope.launch {
@@ -774,11 +877,24 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
                 val chatKey = if (msg.receiverId == null) "global" else msg.senderId
                 if (msg.receiverId == null || msg.receiverId == meId) {
                     if (msg.senderId !in s.chatPrefs.blocked) {
-                        if (chatKey !in s.chatPrefs.muted) playTone(isIncoming = true)
+                        val isMuted = chatKey in s.chatPrefs.muted
+                        if (!isMuted) playTone(isIncoming = true)
                         if (s.activeChatId != chatKey) {
                             _state.update { cur ->
                                 val prev = cur.unreadCounts[chatKey] ?: 0
                                 cur.copy(unreadCounts = cur.unreadCounts + (chatKey to (prev + 1)))
+                            }
+                            if (!isMuted && s.notificationsEnabled) {
+                                val senderName = msg.senderProfile?.realName ?: "Xenon"
+                                val title = if (chatKey == "global") "Global Chat · $senderName" else senderName
+                                val body = msg.parsePoll()?.let { "Poll: ${it.question}" }
+                                    ?: when {
+                                        msg.mediaType?.startsWith("image/") == true -> "Sent a photo"
+                                        msg.mediaType?.startsWith("video/") == true -> "Sent a video"
+                                        msg.mediaType?.startsWith("audio/") == true -> "Sent a voice message"
+                                        else -> msg.content.ifBlank { "New message" }
+                                    }
+                                NotificationHelper.showIncomingMessage(getApplication(), chatKey, title, body)
                             }
                         }
                     }
@@ -833,6 +949,10 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
         _state.update {
             it.copy(typingMap = it.typingMap + (senderId to TypingEntry(target, System.currentTimeMillis())))
         }
+    }
+
+    override fun onConnectionChanged(connected: Boolean) {
+        _state.update { it.copy(isRealtimeConnected = connected) }
     }
 
     override fun onCleared() {

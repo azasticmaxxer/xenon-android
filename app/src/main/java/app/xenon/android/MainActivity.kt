@@ -1,10 +1,16 @@
 package app.xenon.android
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import app.xenon.android.data.MessageItem
+import app.xenon.android.data.NotificationHelper
+import app.xenon.android.data.PendingShare
 import app.xenon.android.data.UserProfile
 import app.xenon.android.ui.components.*
 import app.xenon.android.ui.screens.ChatScreen
@@ -33,6 +42,22 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state by viewModel.state.collectAsState()
             val context = LocalContext.current
+
+            val notifPermLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { }
+
+            LaunchedEffect(state.isAuthenticated) {
+                if (state.isAuthenticated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val granted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (!granted && state.notificationsEnabled) {
+                        notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            }
 
             var actionTargetMsg by remember { mutableStateOf<MessageItem?>(null) }
             var editingMsg by remember { mutableStateOf<MessageItem?>(null) }
@@ -85,6 +110,9 @@ class MainActivity : ComponentActivity() {
                                 onToggleArchive = { viewModel.toggleArchived(activeChatId) },
                                 onToggleBlock = { viewModel.toggleBlocked(activeChatId) },
                                 onClearChat = { viewModel.clearChat(activeChatId) },
+                                onExportChat = { viewModel.exportChatTranscript(context, activeChatId) },
+                                onUnpinMessage = { viewModel.unpinMessage(activeChatId) },
+                                onSetReply = viewModel::setReplyTo,
                                 onClearReply = { viewModel.setReplyTo(null) },
                                 onMessageLongPress = { actionTargetMsg = it },
                                 onToggleReaction = viewModel::toggleReaction,
@@ -94,20 +122,35 @@ class MainActivity : ComponentActivity() {
                                 onUploadVoiceBytes = { bytes -> viewModel.uploadAndSendBytes(bytes, "audio/mp4", "m4a", "Voice message") },
                                 onLoadGifs = viewModel::loadGifs,
                                 onSendGif = viewModel::sendGif,
+                                onLoadDraft = viewModel::loadDraft,
+                                onSaveDraft = viewModel::saveDraft,
                                 onToast = viewModel::showToast
                             )
                         }
 
-                        // Active overlays & dialogs
+                        // Share target picker (when sharing text or image into Xenon)
+                        state.pendingShare?.let { share ->
+                            ShareTargetDialog(
+                                profiles = state.profiles,
+                                currentUserId = state.currentUser?.id.orEmpty(),
+                                share = share,
+                                onSelect = { target -> viewModel.consumePendingShareIntoChat(context, target) },
+                                onDismiss = { viewModel.setPendingShare(null) }
+                            )
+                        }
+
                         actionTargetMsg?.let { msg ->
+                            val currentChat = activeChatId ?: "global"
                             MessageActionsSheet(
                                 message = msg,
                                 isMine = msg.senderId == state.currentUser?.id,
                                 isStarred = msg.id in state.chatPrefs.starred,
+                                isPinnedInChat = state.chatPrefs.pinnedMessages[currentChat] == msg.id,
                                 onReact = { emoji -> viewModel.toggleReaction(msg.id, emoji) },
                                 onReply = { viewModel.setReplyTo(msg) },
                                 onForward = { forwardingMsg = msg },
                                 onToggleStar = { viewModel.toggleStarred(msg.id) },
+                                onTogglePinInChat = { viewModel.togglePinnedMessage(currentChat, msg.id) },
                                 onEdit = { editingMsg = msg },
                                 onDelete = { viewModel.deleteMessage(msg.id) },
                                 onCopied = { viewModel.showToast("Copied to clipboard") },
@@ -144,7 +187,14 @@ class MainActivity : ComponentActivity() {
                             ProfileSettingsDialog(
                                 user = state.currentUser!!,
                                 isDarkMode = state.isDarkMode,
+                                wallpaper = state.wallpaper,
+                                fontScale = state.fontScale,
+                                notificationsEnabled = state.notificationsEnabled,
+                                isRealtimeConnected = state.isRealtimeConnected,
                                 onSetDarkMode = viewModel::setDarkMode,
+                                onSetWallpaper = viewModel::setWallpaper,
+                                onSetFontScale = viewModel::setFontScale,
+                                onSetNotifications = viewModel::setNotificationsEnabled,
                                 onSave = viewModel::updateProfileInfo,
                                 onPickPhoto = { uri -> viewModel.updateProfilePhoto(context, uri) },
                                 onLogout = viewModel::signOut,
@@ -225,7 +275,29 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        val uri = intent?.data ?: return
-        viewModel.handleOAuthRedirect(uri)
+        if (intent == null) return
+        intent.data?.let { viewModel.handleOAuthRedirect(it) }
+        intent.getStringExtra(NotificationHelper.EXTRA_OPEN_CHAT_ID)?.let { chatId ->
+            if (chatId.isNotBlank()) viewModel.openChat(chatId)
+        }
+        if (intent.action == Intent.ACTION_SEND) {
+            val type = intent.type.orEmpty()
+            if (type.startsWith("text/")) {
+                val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
+                if (!sharedText.isNullOrBlank()) {
+                    viewModel.setPendingShare(PendingShare(text = sharedText))
+                }
+            } else if (type.startsWith("image/")) {
+                @Suppress("DEPRECATION")
+                val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                }
+                if (uri != null) {
+                    viewModel.setPendingShare(PendingShare(imageUri = uri))
+                }
+            }
+        }
     }
 }

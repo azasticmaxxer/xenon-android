@@ -187,35 +187,64 @@ fun GoogleGIcon(size: Dp = 18.dp) {
     }
 }
 
-private val XenonUrlRegex = Regex(
-    """((?:https?://)?(?:www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]{2,6}\b(?:[-a-zA-Z0-9()@:%_+.~#?&/=]*))""",
+private val XenonFormatRegex = Regex(
+    """((?:https?://)?(?:www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]{2,6}\b(?:[-a-zA-Z0-9()@:%_+.~#?&/=]*)|`[^`\n]+`|\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)""",
     RegexOption.IGNORE_CASE
 )
 
 @Composable
-fun LinkifiedMessageText(text: String, color: Color, linkColor: Color) {
+fun LinkifiedMessageText(
+    text: String,
+    color: Color,
+    linkColor: Color,
+    fontSizeSp: Float = 14.5f
+) {
     val context = LocalContext.current
     val annotated = remember(text, color, linkColor) {
         buildAnnotatedString {
             var cursor = 0
-            for (match in XenonUrlRegex.findAll(text)) {
+            for (match in XenonFormatRegex.findAll(text)) {
                 val range = match.range
                 if (range.first > cursor) {
                     append(text.substring(cursor, range.first))
                 }
                 val raw = match.value
-                if (raw.contains(".")) {
-                    val url = if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) raw else "https://$raw"
-                    val start = length
-                    append(raw)
-                    addStyle(
-                        SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline),
-                        start,
-                        length
-                    )
-                    addStringAnnotation("URL", url, start, length)
-                } else {
-                    append(raw)
+                val start = length
+                when {
+                    raw.startsWith("`") && raw.endsWith("`") && raw.length > 2 -> {
+                        append(raw.substring(1, raw.length - 1))
+                        addStyle(
+                            SpanStyle(
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                background = Color(0x33000000)
+                            ),
+                            start,
+                            length
+                        )
+                    }
+                    raw.startsWith("*") && raw.endsWith("*") && raw.length > 2 -> {
+                        append(raw.substring(1, raw.length - 1))
+                        addStyle(SpanStyle(fontWeight = FontWeight.Bold), start, length)
+                    }
+                    raw.startsWith("_") && raw.endsWith("_") && raw.length > 2 -> {
+                        append(raw.substring(1, raw.length - 1))
+                        addStyle(SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), start, length)
+                    }
+                    raw.startsWith("~") && raw.endsWith("~") && raw.length > 2 -> {
+                        append(raw.substring(1, raw.length - 1))
+                        addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough), start, length)
+                    }
+                    raw.contains(".") -> {
+                        val url = if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) raw else "https://$raw"
+                        append(raw)
+                        addStyle(
+                            SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline),
+                            start,
+                            length
+                        )
+                        addStringAnnotation("URL", url, start, length)
+                    }
+                    else -> append(raw)
                 }
                 cursor = range.last + 1
             }
@@ -225,7 +254,7 @@ fun LinkifiedMessageText(text: String, color: Color, linkColor: Color) {
     @Suppress("DEPRECATION")
     ClickableText(
         text = annotated,
-        style = TextStyle(color = color, fontSize = 14.5.sp, lineHeight = 20.sp),
+        style = TextStyle(color = color, fontSize = fontSizeSp.sp, lineHeight = (fontSizeSp + 5.5f).sp),
         onClick = { offset ->
             annotated.getStringAnnotations("URL", offset, offset).firstOrNull()?.let { ann ->
                 runCatching {
@@ -310,6 +339,7 @@ fun VoicePlayerBubble(url: String) {
     var isPlaying by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var durationLabel by remember { mutableStateOf("Voice") }
+    var speed by remember { mutableFloatStateOf(1f) }
     val playerHolder = remember { mutableStateOf<MediaPlayer?>(null) }
 
     DisposableEffect(url) {
@@ -336,7 +366,7 @@ fun VoicePlayerBubble(url: String) {
 
     Row(
         modifier = Modifier
-            .width(220.dp)
+            .width(235.dp)
             .padding(top = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -347,7 +377,10 @@ fun VoicePlayerBubble(url: String) {
                     runCatching { existing.pause() }
                     isPlaying = false
                 } else if (existing != null) {
-                    runCatching { existing.start() }
+                    runCatching {
+                        existing.playbackParams = existing.playbackParams.setSpeed(speed)
+                        existing.start()
+                    }
                     isPlaying = true
                 } else {
                     runCatching {
@@ -360,6 +393,7 @@ fun VoicePlayerBubble(url: String) {
                             )
                             setDataSource(url)
                             setOnPreparedListener {
+                                runCatching { it.playbackParams = it.playbackParams.setSpeed(speed) }
                                 it.start()
                                 isPlaying = true
                             }
@@ -399,6 +433,30 @@ fun VoicePlayerBubble(url: String) {
             )
             Spacer(Modifier.height(3.dp))
             Text(text = durationLabel, color = c.msgMeta, fontSize = 10.5.sp)
+        }
+        Spacer(Modifier.width(6.dp))
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(c.quoteBg)
+                .clickable {
+                    speed = when (speed) {
+                        1f -> 1.5f
+                        1.5f -> 2f
+                        else -> 1f
+                    }
+                    playerHolder.value?.let { mp ->
+                        if (isPlaying) runCatching { mp.playbackParams = mp.playbackParams.setSpeed(speed) }
+                    }
+                }
+                .padding(horizontal = 7.dp, vertical = 3.dp)
+        ) {
+            Text(
+                text = if (speed == 1.5f) "1.5x" else "${speed.toInt()}x",
+                color = c.textSecondary,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
