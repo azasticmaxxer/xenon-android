@@ -4,10 +4,12 @@
 
 To give every phone the best possible experience without sacrificing features, Xenon ships in **two separate, purpose-tuned release editions** compiled from the same unified codebase:
 
-## Direct APK Downloads
+## Direct APK Downloads (v1.0.1)
 
-- **Legacy Edition (Old Devices / Vivo Y91, Android 7.0+, 2.1 MB):** [Download `Xenon-v1.0.0-Legacy-OldDevices.apk`](https://github.com/azasticmaxxer/xenon-android/raw/main/releases/Xenon-v1.0.0-Legacy-OldDevices.apk) · [Full Description (1,240+ words)](docs/LEGACY_EDITION.md)
-- **Modern Edition (New Devices, Android 10+, `arm64-v8a`, 3.6 MB):** [Download `Xenon-v1.0.0-Modern-NewDevices.apk`](https://github.com/azasticmaxxer/xenon-android/raw/main/releases/Xenon-v1.0.0-Modern-NewDevices.apk) · [Full Description (1,140+ words)](docs/MODERN_EDITION.md)
+**Both editions now install and run on Android 7.0 through Android 15 (`minSdk 24`, `armeabi-v7a` + `arm64-v8a`)** — including the **Vivo Y91**! The difference is strictly how each build is tuned for memory, image fidelity, caching, and responsiveness:
+
+- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.0.1-Legacy-OldDevices.apk`](https://github.com/azasticmaxxer/xenon-android/raw/main/releases/Xenon-v1.0.1-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
+- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.0.1-Modern-NewDevices.apk`](https://github.com/azasticmaxxer/xenon-android/raw/main/releases/Xenon-v1.0.1-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
 
 ## Web App
 
@@ -21,9 +23,9 @@ Active development is underway! **New updates, performance improvements, and fea
 
 | Feature / Spec | Legacy Edition (`legacy`) | Modern Edition (`modern`) |
 | --- | --- | --- |
-| **Target Devices** | Older & budget phones (e.g., Vivo Y91/Y91i, Redmi 7A/8A, 2–3 GB RAM, eMMC 5.1) | Mid-range & flagship phones (4–16 GB RAM, UFS storage, 90/120 Hz OLED) |
-| **Android Version** | Android **7.0+** (`minSdk 24`, `targetSdk 35`) | Android **10+** (`minSdk 29`, `targetSdk 35`) |
-| **CPU Architecture** | `armeabi-v7a` (32-bit) + `arm64-v8a` (64-bit) | `arm64-v8a` (pure 64-bit) |
+| **Supported Android Versions** | Android **7.0–15** (`minSdk 24`, `targetSdk 35`) | Android **7.0–15** (`minSdk 24`, `targetSdk 35`) |
+| **CPU Architectures** | `armeabi-v7a` (32-bit) + `arm64-v8a` (64-bit) | `armeabi-v7a` (32-bit) + `arm64-v8a` (64-bit) |
+| **Optimized For** | Older & budget phones (e.g., Vivo Y91/Y91i, Redmi 7A/8A, 2–3 GB RAM, eMMC 5.1) | Mid-range & flagship phones (Android 10+, 4–16 GB RAM, UFS storage, 90/120 Hz OLED) |
 | **Image Decoding** | `RGB_565` (half bitmap RAM), no fade jank | Full `ARGB_8888`, smooth crossfade |
 | **Image Upload Cap** | `1024px`, JPEG quality `74` (avatars `320px`) | `1600px`, JPEG quality `85` (avatars `512px`) |
 | **Coil Memory / Disk Cache** | `12%` heap / `40 MB` disk | `25%` heap / `150 MB` disk |

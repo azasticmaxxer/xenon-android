@@ -39,13 +39,13 @@ android {
         create("legacy") {
             dimension = "deviceTier"
             minSdk = 24
-            versionCode = 1
-            versionName = "1.0.0-legacy"
+            versionCode = 3
+            versionName = "1.0.1-legacy"
             ndk {
                 abiFilters += listOf("armeabi-v7a", "arm64-v8a")
             }
             buildConfigField("boolean", "LOW_MEMORY_MODE", "true")
-            buildConfigField("String", "DEVICE_EDITION", "\"Legacy (Android 7.0+)\"")
+            buildConfigField("String", "DEVICE_EDITION", "\"Legacy (Tuned for Android 7–9 / Low RAM)\"")
             buildConfigField("int", "IMAGE_MAX_DIM", "1024")
             buildConfigField("int", "IMAGE_QUALITY", "74")
             buildConfigField("int", "AVATAR_MAX_DIM", "320")
@@ -58,14 +58,14 @@ android {
         }
         create("modern") {
             dimension = "deviceTier"
-            minSdk = 29
-            versionCode = 2
-            versionName = "1.0.0-modern"
+            minSdk = 24
+            versionCode = 4
+            versionName = "1.0.1-modern"
             ndk {
-                abiFilters += listOf("arm64-v8a")
+                abiFilters += listOf("armeabi-v7a", "arm64-v8a")
             }
             buildConfigField("boolean", "LOW_MEMORY_MODE", "false")
-            buildConfigField("String", "DEVICE_EDITION", "\"Modern (Android 10+)\"")
+            buildConfigField("String", "DEVICE_EDITION", "\"Modern (Tuned for Android 10+ / High Spec)\"")
             buildConfigField("int", "IMAGE_MAX_DIM", "1600")
             buildConfigField("int", "IMAGE_QUALITY", "85")
             buildConfigField("int", "AVATAR_MAX_DIM", "512")

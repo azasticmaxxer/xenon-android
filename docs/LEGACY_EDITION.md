@@ -1,17 +1,17 @@
 # Xenon Legacy Edition — Built for Old & Budget Android Devices
 
 **Package:** `app.xenon.android`  
-**Version:** `1.0.0-legacy`  
-**Target OS:** Android 7.0 Nougat through Android 15 (`minSdk 24`, `targetSdk 35`)  
+**Version:** `1.0.1-legacy`  
+**Supported OS:** Android 7.0 Nougat through Android 15 (`minSdk 24`, `targetSdk 35`) — *tuned specifically for Android 7–9 and low-RAM devices*  
 **Architectures:** `armeabi-v7a` (32-bit ARM) and `arm64-v8a` (64-bit ARM)  
-**APK File:** `Xenon-v1.0.0-Legacy-OldDevices.apk`  
+**APK File:** `Xenon-v1.0.1-Legacy-OldDevices.apk`  
 **Web App:** [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/)
 
 ---
 
 ## Overview
 
-Xenon Legacy Edition is a dedicated, memory-conscious, R8-shrunk native Android build of **Xenon** engineered specifically for older and entry-level smartphones—such as the **Vivo Y91 / Y91i**, **Vivo Y90**, **Redmi 7A / 8A**, **Realme C2 / C3**, **Samsung Galaxy J-series / M01**, and similar devices powered by **2 GB to 3 GB of LPDDR3/LPDDR4 RAM**, **16 GB to 32 GB of eMMC 5.1 flash storage**, and **entry-level octa-core Cortex-A53 chipsets** (MediaTek Helio P22/A22, Qualcomm Snapdragon 425/439, etc.).
+Xenon Legacy Edition is a dedicated, memory-conscious, R8-shrunk native Android build of **Xenon** tuned specifically for older and entry-level smartphones—such as the **Vivo Y91 / Y91i**, **Vivo Y90**, **Redmi 7A / 8A**, **Realme C2 / C3**, **Samsung Galaxy J-series / M01**, and similar devices powered by **2 GB to 3 GB of LPDDR3/LPDDR4 RAM**, **16 GB to 32 GB of eMMC 5.1 flash storage**, and **entry-level octa-core Cortex-A53 chipsets** (MediaTek Helio P22/A22, Qualcomm Snapdragon 425/439, etc.). Both **Legacy** and **Modern** editions install and run on **all Android 7.0–15 devices** (`armeabi-v7a` + `arm64-v8a`); this build simply prioritizes low RAM, small storage footprint, and smooth frame pacing on older hardware.
 
 Many modern chat apps either refuse to install on older Android versions or quickly become sluggish, drain battery, and crash with `OutOfMemoryError` when loading photos, animated GIFs, or video attachments. Rather than stripping down features or serving a degraded web wrapper, **Xenon Legacy Edition keeps 100% of Xenon's full native feature set** while tuning every layer of memory management, image decoding, rendering, storage footprint, and network reconnection specifically for constrained hardware.
 
@@ -19,8 +19,8 @@ Many modern chat apps either refuse to install on older Android versions or quic
 
 ## What Makes Legacy Edition Different
 
-### 1. Broad Compatibility (`minSdk 24` + Core Library Desugaring)
-While the Modern Edition targets Android 10+, the Legacy Edition lowers `minSdk` all the way down to **Android 7.0 (API 24)**. It includes **Android Core Library Desugaring (`desugar_jdk_libs`)** so modern `java.time` timestamp parsing for Supabase ISO-8601 dates runs natively and reliably on Android 7.0, 7.1, 8.0, 8.1 (like the Vivo Y91 on Funtouch OS 4.5), and 9.0 without crashing or relying on brittle manual date parsers. Both `armeabi-v7a` and `arm64-v8a` native libraries are packaged while emulator-only `x86` and `x86_64` binaries are stripped to conserve precious internal storage.
+### 1. Universal Compatibility (`minSdk 24` + Core Library Desugaring)
+Both Legacy and Modern editions share a universal **Android 7.0 (API 24)** baseline with **Android Core Library Desugaring (`desugar_jdk_libs`)** so modern `java.time` timestamp parsing for Supabase ISO-8601 dates runs natively and reliably on Android 7.0, 7.1, 8.0, 8.1 (like the Vivo Y91 on Funtouch OS 4.5), 9.0, and up through Android 15. Both `armeabi-v7a` and `arm64-v8a` native libraries are packaged while emulator-only `x86` and `x86_64` binaries are stripped to conserve precious internal storage.
 
 ### 2. Half-RAM Image Decoding (`RGB_565` & Tight Cache Caps)
 On a 2 GB RAM phone where the operating system, Funtouch/MIUI launcher, and Google Play Services already occupy over half the available memory, default image caching can quickly starve an app. Legacy Edition tunes Coil's `ImageLoader` specifically for small heaps:
@@ -65,7 +65,7 @@ Every single feature from the Xenon web app and Modern Edition is included witho
 
 ## Installation Instructions
 
-1. Download **`Xenon-v1.0.0-Legacy-OldDevices.apk`** on your Android device.
+1. Download **`Xenon-v1.0.1-Legacy-OldDevices.apk`** on your Android device.
 2. Tap the downloaded APK file to open the installer. If prompted, enable **Install unknown apps** for your browser or file manager.
 3. Tap **Install**, then launch **Xenon** and tap **Continue with Google**.
 4. Make sure `xenon://login-callback` is registered in your Supabase project's **Authentication → URL Configuration → Redirect URLs**.
