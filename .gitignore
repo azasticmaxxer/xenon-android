@@ -9,5 +9,6 @@
 /app/build/
 .DS_Store
 *.apk
+!releases/*.apk
 *.aab
 *.log
