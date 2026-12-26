@@ -1,0 +1,198 @@
+package app.xenon.android.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class AuthSession(
+    val accessToken: String,
+    val refreshToken: String,
+    val expiresAtEpochSec: Long,
+    val userId: String,
+    val email: String?,
+    val fullName: String?,
+    val avatarUrl: String?
+)
+
+data class UserProfile(
+    val id: String,
+    val realName: String,
+    val username: String,
+    val avatarUrl: String? = null,
+    val isAdmin: Boolean = false,
+    val bio: String = "",
+    val hideStatus: Boolean = false,
+    val noteText: String? = null,
+    val noteSongTitle: String? = null,
+    val noteSongUrl: String? = null
+) {
+    val hasStatus: Boolean
+        get() = !noteText.isNullOrBlank() || !noteSongUrl.isNullOrBlank()
+
+    companion object {
+        fun fromJson(obj: JSONObject): UserProfile = UserProfile(
+            id = obj.optString("id"),
+            realName = obj.optString("real_name").ifBlank { "Xenon User" },
+            username = obj.optString("username").ifBlank { "user" },
+            avatarUrl = obj.optString("avatar_url").takeIf { it.isNotBlank() && it != "null" },
+            isAdmin = obj.optBoolean("is_admin", false),
+            bio = obj.optString("bio").takeIf { it != "null" } ?: "",
+            hideStatus = obj.optBoolean("hide_status", false),
+            noteText = obj.optString("note_text").takeIf { it.isNotBlank() && it != "null" },
+            noteSongTitle = obj.optString("note_song_title").takeIf { it.isNotBlank() && it != "null" },
+            noteSongUrl = obj.optString("note_song_url").takeIf { it.isNotBlank() && it != "null" }
+        )
+    }
+}
+
+data class EmbeddedProfile(
+    val realName: String,
+    val username: String,
+    val avatarUrl: String? = null,
+    val isAdmin: Boolean = false,
+    val bio: String = ""
+) {
+    companion object {
+        fun fromJson(obj: JSONObject?): EmbeddedProfile? {
+            if (obj == null) return null
+            return EmbeddedProfile(
+                realName = obj.optString("real_name").ifBlank { "User" },
+                username = obj.optString("username").ifBlank { "user" },
+                avatarUrl = obj.optString("avatar_url").takeIf { it.isNotBlank() && it != "null" },
+                isAdmin = obj.optBoolean("is_admin", false),
+                bio = obj.optString("bio").takeIf { it != "null" } ?: ""
+            )
+        }
+    }
+}
+
+data class MessageItem(
+    val id: String,
+    val senderId: String,
+    val receiverId: String?, // null = Global Chat
+    val content: String,
+    val createdAt: String,
+    val createdAtMs: Long,
+    val replyToId: String? = null,
+    val mediaUrl: String? = null,
+    val mediaType: String? = null,
+    val reactions: Map<String, List<String>> = emptyMap(),
+    val senderProfile: EmbeddedProfile? = null
+) {
+    val isGlobal: Boolean get() = receiverId == null
+
+    fun parsePoll(): PollData? {
+        if (!content.startsWith("[POLL]")) return null
+        return try {
+            val j = JSONObject(content.removePrefix("[POLL]"))
+            val q = j.optString("q")
+            val arr = j.optJSONArray("opts") ?: JSONArray()
+            val opts = List(arr.length()) { arr.optString(it) }.filter { it.isNotBlank() }
+            if (q.isBlank() || opts.isEmpty()) null else PollData(q, opts)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject, fallbackProfile: EmbeddedProfile? = null): MessageItem {
+            val createdStr = obj.optString("created_at")
+            val reactionsMap = mutableMapOf<String, List<String>>()
+            val rObj = obj.optJSONObject("reactions")
+            if (rObj != null) {
+                val keys = rObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val arr = rObj.optJSONArray(k) ?: continue
+                    val ids = mutableListOf<String>()
+                    for (i in 0 until arr.length()) {
+                        val id = arr.optString(i)
+                        if (id.isNotBlank()) ids.add(id)
+                    }
+                    if (ids.isNotEmpty()) reactionsMap[k] = ids
+                }
+            }
+            val nestedProfile = obj.optJSONObject("profiles")?.let { EmbeddedProfile.fromJson(it) }
+                ?: fallbackProfile
+            return MessageItem(
+                id = obj.optString("id"),
+                senderId = obj.optString("sender_id"),
+                receiverId = obj.optString("receiver_id").takeIf { it.isNotBlank() && it != "null" },
+                content = obj.optString("content").takeIf { it != "null" } ?: "",
+                createdAt = createdStr,
+                createdAtMs = parseIsoTimestamp(createdStr),
+                replyToId = obj.optString("reply_to_id").takeIf { it.isNotBlank() && it != "null" },
+                mediaUrl = obj.optString("media_url").takeIf { it.isNotBlank() && it != "null" },
+                mediaType = obj.optString("media_type").takeIf { it.isNotBlank() && it != "null" },
+                reactions = reactionsMap,
+                senderProfile = nestedProfile
+            )
+        }
+    }
+}
+
+data class PollData(val question: String, val options: List<String>)
+
+data class GiphyItem(
+    val id: String,
+    val previewUrl: String,
+    val fullUrl: String
+)
+
+data class ChatPrefs(
+    val starred: Set<String> = emptySet(),
+    val pinned: Set<String> = emptySet(),
+    val muted: Set<String> = emptySet(),
+    val archived: Set<String> = emptySet(),
+    val blocked: Set<String> = emptySet(),
+    val clearedAt: Map<String, Long> = emptyMap()
+)
+
+data class ChatListRow(
+    val id: String, // "global" or peer userId
+    val name: String,
+    val subtitle: String,
+    val avatarUrl: String?,
+    val lastTimeMs: Long,
+    val unreadCount: Int,
+    val isOnline: Boolean,
+    val isTyping: Boolean,
+    val isPinned: Boolean,
+    val isMuted: Boolean,
+    val isGlobal: Boolean
+)
+
+data class MediaViewerPayload(
+    val url: String,
+    val isVideo: Boolean
+)
+
+data class ActiveCall(
+    val chatId: String,
+    val displayName: String,
+    val avatarUrl: String?,
+    val isVideo: Boolean
+)
+
+enum class MainTab { CHATS, STATUS, STARRED, ARCHIVED }
+enum class ChatFilter { ALL, UNREAD, ONLINE }
+
+val StatusThemeColors = listOf(
+    0xFF005C4BL,
+    0xFF1D4ED8L,
+    0xFF6D28D9L,
+    0xFFB45309L,
+    0xFF334155L
+)
+
+fun parseIsoTimestamp(iso: String): Long {
+    if (iso.isBlank()) return 0L
+    return try {
+        java.time.OffsetDateTime.parse(iso).toInstant().toEpochMilli()
+    } catch (_: Exception) {
+        try {
+            java.time.Instant.parse(iso).toEpochMilli()
+        } catch (_: Exception) {
+            System.currentTimeMillis()
+        }
+    }
+}

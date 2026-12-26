@@ -1,0 +1,842 @@
+package app.xenon.android
+
+import android.app.Application
+import android.content.Context
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.net.Uri
+import android.webkit.MimeTypeMap
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.xenon.android.data.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class TypingEntry(val target: String, val timestampMs: Long)
+
+data class XenonUiState(
+    val isLoading: Boolean = true,
+    val isAuthenticated: Boolean = false,
+    val authError: String? = null,
+    val isDarkMode: Boolean = true,
+    val currentUser: UserProfile? = null,
+    val profiles: List<UserProfile> = emptyList(),
+    val messages: List<MessageItem> = emptyList(),
+    val activeTab: MainTab = MainTab.CHATS,
+    val chatFilter: ChatFilter = ChatFilter.ALL,
+    val searchQuery: String = "",
+    val activeChatId: String? = null, // null = on main list screen
+    val unreadCounts: Map<String, Int> = emptyMap(),
+    val onlineUserIds: Set<String> = emptySet(),
+    val lastSeenMap: Map<String, String> = emptyMap(),
+    val typingMap: Map<String, TypingEntry> = emptyMap(),
+    val chatPrefs: ChatPrefs = ChatPrefs(),
+    val replyToMessage: MessageItem? = null,
+    val inChatSearchOpen: Boolean = false,
+    val inChatSearchQuery: String = "",
+    val toastMessage: String? = null,
+    val isUploading: Boolean = false,
+    val activeCall: ActiveCall? = null,
+    val mediaViewer: MediaViewerPayload? = null,
+    val gifs: List<GiphyItem> = emptyList(),
+    val isLoadingGifs: Boolean = false
+)
+
+class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallbacks {
+    private val store = PrefsStore(app)
+    private val client = SupabaseClient()
+    private val realtime = SupabaseRealtime(client.http, client.baseUrl, client.apiKey, this)
+
+    private val _state = MutableStateFlow(XenonUiState(isDarkMode = store.loadDarkMode()))
+    val state: StateFlow<XenonUiState> = _state.asStateFlow()
+
+    private var session: AuthSession? = null
+    private var lastTypingSentMs = 0L
+    private var realtimeStarted = false
+
+    init {
+        restoreSession()
+        startTypingSweeper()
+    }
+
+    private fun startTypingSweeper() {
+        viewModelScope.launch {
+            while (true) {
+                delay(BuildConfig.TYPING_SWEEP_MS)
+                val now = System.currentTimeMillis()
+                _state.update { s ->
+                    if (s.typingMap.isEmpty()) return@update s
+                    val filtered = s.typingMap.filterValues { now - it.timestampMs < 3500L }
+                    if (filtered.size == s.typingMap.size) s else s.copy(typingMap = filtered)
+                }
+            }
+        }
+    }
+
+    private fun restoreSession() {
+        viewModelScope.launch {
+            val saved = store.loadSession()
+            if (saved == null) {
+                _state.update { it.copy(isLoading = false, isAuthenticated = false) }
+                return@launch
+            }
+            val nowSec = System.currentTimeMillis() / 1000L
+            val active = if (saved.expiresAtEpochSec - nowSec < 120) {
+                client.refreshSession(saved.refreshToken).getOrNull()
+            } else {
+                saved
+            }
+            if (active == null) {
+                store.clearSession()
+                _state.update { it.copy(isLoading = false, isAuthenticated = false) }
+                return@launch
+            }
+            store.saveSession(active)
+            session = active
+            bootstrapSignedIn(active)
+        }
+    }
+
+    private suspend fun ensureFreshToken(): String? {
+        val current = session ?: return null
+        val nowSec = System.currentTimeMillis() / 1000L
+        if (current.expiresAtEpochSec - nowSec < 90) {
+            val refreshed = client.refreshSession(current.refreshToken).getOrNull() ?: return current.accessToken
+            session = refreshed
+            store.saveSession(refreshed)
+            realtime.updateAccessToken(refreshed.accessToken)
+            return refreshed.accessToken
+        }
+        return current.accessToken
+    }
+
+    fun startGoogleSignIn(context: Context) {
+        _state.update { it.copy(authError = null) }
+        val (verifier, challenge) = client.generatePkcePair()
+        store.savePkceVerifier(verifier)
+        val oauthUri = client.buildGoogleOAuthUrl(challenge)
+        try {
+            val tabs = CustomTabsIntent.Builder().setShowTitle(true).build()
+            tabs.launchUrl(context, oauthUri)
+        } catch (_: Exception) {
+            _state.update { it.copy(authError = "No browser found to complete Google Sign-In.") }
+        }
+    }
+
+    fun handleOAuthRedirect(uri: Uri) {
+        if (uri.scheme != "xenon" || uri.host != "login-callback") return
+        val errorDesc = uri.getQueryParameter("error_description") ?: uri.getQueryParameter("error")
+        if (!errorDesc.isNullOrBlank()) {
+            _state.update { it.copy(isLoading = false, authError = errorDesc) }
+            return
+        }
+        val code = uri.getQueryParameter("code")
+        if (code.isNullOrBlank()) {
+            _state.update { it.copy(isLoading = false, authError = "Missing authorization code from Google.") }
+            return
+        }
+        val verifier = store.consumePkceVerifier()
+        if (verifier.isNullOrBlank()) {
+            _state.update { it.copy(isLoading = false, authError = "Sign-in session expired. Please try again.") }
+            return
+        }
+        _state.update { it.copy(isLoading = true, authError = null) }
+        viewModelScope.launch {
+            val result = client.exchangePkceCode(code, verifier)
+            result.onSuccess { auth ->
+                session = auth
+                store.saveSession(auth)
+                bootstrapSignedIn(auth)
+            }.onFailure { err ->
+                _state.update { it.copy(isLoading = false, authError = err.message ?: "Sign-in failed") }
+            }
+        }
+    }
+
+    private suspend fun bootstrapSignedIn(auth: AuthSession) {
+        val profileResult = client.getOrCreateProfile(auth)
+        profileResult.onSuccess { me ->
+            val prefs = store.loadChatPrefs(me.id)
+            _state.update {
+                it.copy(
+                    currentUser = me,
+                    chatPrefs = prefs,
+                    isAuthenticated = true,
+                    isLoading = false,
+                    authError = null
+                )
+            }
+            refreshData()
+            if (!realtimeStarted) {
+                realtimeStarted = true
+                realtime.start(auth.accessToken, me.id, me.hideStatus)
+            } else {
+                realtime.updateAccessToken(auth.accessToken)
+            }
+        }.onFailure { err ->
+            _state.update { it.copy(isLoading = false, authError = err.message ?: "Failed loading profile") }
+        }
+    }
+
+    fun refreshData() {
+        viewModelScope.launch {
+            val token = ensureFreshToken() ?: return@launch
+            val msgs = client.fetchRecentMessages(token).getOrNull()
+            val profs = client.fetchAllProfiles(token).getOrNull()
+            _state.update { s ->
+                val updatedMe = profs?.find { it.id == s.currentUser?.id } ?: s.currentUser
+                s.copy(
+                    messages = msgs ?: s.messages,
+                    profiles = profs ?: s.profiles,
+                    currentUser = updatedMe
+                )
+            }
+        }
+    }
+
+    fun signOut() {
+        viewModelScope.launch {
+            val token = session?.accessToken
+            realtime.stop()
+            realtimeStarted = false
+            if (token != null) client.signOut(token)
+            store.clearSession()
+            session = null
+            _state.value = XenonUiState(
+                isLoading = false,
+                isAuthenticated = false,
+                isDarkMode = store.loadDarkMode()
+            )
+        }
+    }
+
+    // Navigation & UI state
+    fun toggleDarkMode() {
+        val next = !_state.value.isDarkMode
+        store.saveDarkMode(next)
+        _state.update { it.copy(isDarkMode = next) }
+    }
+
+    fun setDarkMode(dark: Boolean) {
+        store.saveDarkMode(dark)
+        _state.update { it.copy(isDarkMode = dark) }
+    }
+
+    fun selectTab(tab: MainTab) = _state.update { it.copy(activeTab = tab) }
+    fun selectFilter(filter: ChatFilter) = _state.update { it.copy(chatFilter = filter) }
+    fun setSearchQuery(q: String) = _state.update { it.copy(searchQuery = q) }
+
+    fun openChat(chatId: String) {
+        _state.update { s ->
+            s.copy(
+                activeChatId = chatId,
+                activeTab = MainTab.CHATS,
+                unreadCounts = s.unreadCounts - chatId,
+                replyToMessage = null,
+                inChatSearchOpen = false,
+                inChatSearchQuery = ""
+            )
+        }
+    }
+
+    fun closeChat() {
+        _state.update {
+            it.copy(
+                activeChatId = null,
+                replyToMessage = null,
+                inChatSearchOpen = false,
+                inChatSearchQuery = ""
+            )
+        }
+    }
+
+    fun setReplyTo(msg: MessageItem?) = _state.update { it.copy(replyToMessage = msg) }
+    fun toggleInChatSearch() = _state.update {
+        it.copy(inChatSearchOpen = !it.inChatSearchOpen, inChatSearchQuery = if (it.inChatSearchOpen) "" else it.inChatSearchQuery)
+    }
+    fun setInChatSearchQuery(q: String) = _state.update { it.copy(inChatSearchQuery = q) }
+    fun setMediaViewer(payload: MediaViewerPayload?) = _state.update { it.copy(mediaViewer = payload) }
+
+    fun startCall(chatId: String, name: String, avatarUrl: String?, isVideo: Boolean) {
+        _state.update { it.copy(activeCall = ActiveCall(chatId, name, avatarUrl, isVideo)) }
+    }
+
+    fun endCall() = _state.update { it.copy(activeCall = null) }
+
+    fun showToast(msg: String) {
+        _state.update { it.copy(toastMessage = msg) }
+        viewModelScope.launch {
+            delay(2300)
+            _state.update { s -> if (s.toastMessage == msg) s.copy(toastMessage = null) else s }
+        }
+    }
+
+    // Chat preferences (starred, pinned, muted, archived, blocked, clearedAt)
+    private fun mutatePrefs(transform: (ChatPrefs) -> ChatPrefs) {
+        val uid = _state.value.currentUser?.id
+        _state.update { s ->
+            val updated = transform(s.chatPrefs)
+            store.saveChatPrefs(uid, updated)
+            s.copy(chatPrefs = updated)
+        }
+    }
+
+    fun toggleStarred(messageId: String) {
+        val added = messageId !in _state.value.chatPrefs.starred
+        mutatePrefs { p -> p.copy(starred = if (added) p.starred + messageId else p.starred - messageId) }
+        showToast(if (added) "Added to Starred" else "Removed from Starred")
+    }
+
+    fun togglePinned(chatId: String) {
+        val added = chatId !in _state.value.chatPrefs.pinned
+        mutatePrefs { p -> p.copy(pinned = if (added) p.pinned + chatId else p.pinned - chatId) }
+        showToast(if (added) "Chat pinned" else "Chat unpinned")
+    }
+
+    fun toggleMuted(chatId: String) {
+        val added = chatId !in _state.value.chatPrefs.muted
+        mutatePrefs { p -> p.copy(muted = if (added) p.muted + chatId else p.muted - chatId) }
+        showToast(if (added) "Notifications muted" else "Notifications unmuted")
+    }
+
+    fun toggleArchived(chatId: String) {
+        val added = chatId !in _state.value.chatPrefs.archived
+        mutatePrefs { p -> p.copy(archived = if (added) p.archived + chatId else p.archived - chatId) }
+        showToast(if (added) "Chat archived" else "Chat unarchived")
+    }
+
+    fun toggleBlocked(chatId: String) {
+        val added = chatId !in _state.value.chatPrefs.blocked
+        mutatePrefs { p -> p.copy(blocked = if (added) p.blocked + chatId else p.blocked - chatId) }
+        showToast(if (added) "Contact blocked" else "Contact unblocked")
+    }
+
+    fun clearChat(chatId: String) {
+        mutatePrefs { p -> p.copy(clearedAt = p.clearedAt + (chatId to System.currentTimeMillis())) }
+        showToast("Chat cleared")
+    }
+
+    // Messaging
+    fun notifyTyping() {
+        val me = _state.value.currentUser ?: return
+        val target = _state.value.activeChatId ?: return
+        val now = System.currentTimeMillis()
+        if (now - lastTypingSentMs < 1500L) return
+        lastTypingSentMs = now
+        realtime.sendTyping(me.id, target)
+    }
+
+    fun sendTextMessage(text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val me = _state.value.currentUser ?: return
+        val target = _state.value.activeChatId ?: return
+        val replyId = _state.value.replyToMessage?.id
+        _state.update { it.copy(replyToMessage = null) }
+        playTone(isIncoming = false)
+        viewModelScope.launch {
+            val token = ensureFreshToken() ?: return@launch
+            client.insertMessage(
+                token = token,
+                senderId = me.id,
+                receiverId = if (target == "global") null else target,
+                content = clean,
+                replyToId = replyId
+            ).onSuccess { inserted ->
+                if (inserted != null) addOrIgnoreMessage(inserted)
+            }.onFailure { err ->
+                showToast(err.message ?: "Failed to send message")
+            }
+        }
+    }
+
+    fun createPoll(question: String, options: List<String>) {
+        val q = question.trim()
+        val cleanOpts = options.map { it.trim() }.filter { it.isNotBlank() }
+        if (q.isEmpty() || cleanOpts.size < 2) return
+        val arr = org.json.JSONArray()
+        cleanOpts.forEach { arr.put(it) }
+        val encoded = "[POLL]" + JSONObject().put("q", q).put("opts", arr).toString()
+        sendTextMessage(encoded)
+    }
+
+    fun editMessage(messageId: String, newText: String) {
+        val clean = newText.trim()
+        if (clean.isEmpty()) return
+        val finalContent = if (clean.endsWith(" (edited)")) clean else "$clean (edited)"
+        viewModelScope.launch {
+            val token = ensureFreshToken() ?: return@launch
+            client.updateMessageContent(token, messageId, finalContent)
+                .onSuccess {
+                    _state.update { s ->
+                        s.copy(messages = s.messages.map { if (it.id == messageId) it.copy(content = finalContent) else it })
+                    }
+                    showToast("Message updated")
+                }
+                .onFailure { showToast(it.message ?: "Edit failed") }
+        }
+    }
+
+    fun deleteMessage(messageId: String) {
+        viewModelScope.launch {
+            val token = ensureFreshToken() ?: return@launch
+            client.deleteMessage(token, messageId)
+                .onSuccess {
+                    _state.update { s -> s.copy(messages = s.messages.filterNot { it.id == messageId }) }
+                }
+                .onFailure { showToast(it.message ?: "Delete failed") }
+        }
+    }
+
+    fun forwardMessage(message: MessageItem, targetChatId: String) {
+        val me = _state.value.currentUser ?: return
+        playTone(isIncoming = false)
+        viewModelScope.launch {
+            val token = ensureFreshToken() ?: return@launch
+            client.insertMessage(
+                token = token,
+                senderId = me.id,
+                receiverId = if (targetChatId == "global") null else targetChatId,
+                content = message.content.ifBlank { "Forwarded message" },
+                mediaUrl = message.mediaUrl,
+                mediaType = message.mediaType
+            ).onSuccess { inserted ->
+                if (inserted != null) addOrIgnoreMessage(inserted)
+                showToast("Message forwarded")
+            }.onFailure { showToast(it.message ?: "Forward failed") }
+        }
+    }
+
+    fun toggleReaction(messageId: String, key: String) {
+        val me = _state.value.currentUser ?: return
+        val msg = _state.value.messages.find { it.id == messageId } ?: return
+        val already = msg.reactions[key]?.contains(me.id) == true
+        val next = mutableMapOf<String, List<String>>()
+        msg.reactions.forEach { (k, ids) ->
+            val filtered = ids.filterNot { it == me.id }
+            if (filtered.isNotEmpty()) next[k] = filtered
+        }
+        if (!already) {
+            next[key] = (next[key] ?: emptyList()) + me.id
+        }
+        _state.update { s ->
+            s.copy(messages = s.messages.map { if (it.id == messageId) it.copy(reactions = next) else it })
+        }
+        viewModelScope.launch {
+            val token = ensureFreshToken() ?: return@launch
+            client.updateMessageReactions(token, messageId, next)
+        }
+    }
+
+    fun loadGifs(query: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(isLoadingGifs = true) }
+            val results = client.fetchGifs(query)
+            _state.update { it.copy(gifs = results, isLoadingGifs = false) }
+        }
+    }
+
+    fun sendGif(gif: GiphyItem) {
+        val me = _state.value.currentUser ?: return
+        val target = _state.value.activeChatId ?: return
+        val replyId = _state.value.replyToMessage?.id
+        _state.update { it.copy(replyToMessage = null) }
+        playTone(isIncoming = false)
+        viewModelScope.launch {
+            val token = ensureFreshToken() ?: return@launch
+            client.insertMessage(
+                token = token,
+                senderId = me.id,
+                receiverId = if (target == "global") null else target,
+                content = "GIF",
+                replyToId = replyId,
+                mediaUrl = gif.fullUrl,
+                mediaType = "image/gif"
+            ).onSuccess { inserted ->
+                if (inserted != null) addOrIgnoreMessage(inserted)
+            }
+        }
+    }
+
+    fun uploadAndSendUri(context: Context, uri: Uri, kind: String, displayNameOverride: String? = null) {
+        val me = _state.value.currentUser ?: return
+        val target = _state.value.activeChatId ?: return
+        val replyId = _state.value.replyToMessage?.id
+        _state.update { it.copy(isUploading = true, replyToMessage = null) }
+        viewModelScope.launch {
+            try {
+                val token = ensureFreshToken() ?: return@launch
+                val cr = context.contentResolver
+                val rawMime = cr.getType(uri) ?: when (kind) {
+                    "image" -> "image/jpeg"
+                    "video" -> "video/mp4"
+                    "audio" -> "audio/mp4"
+                    else -> "application/octet-stream"
+                }
+                val isGif = rawMime == "image/gif"
+                val shouldCompressImage = (kind == "image" || rawMime.startsWith("image/")) && !isGif
+                val finalMime = if (shouldCompressImage) "image/jpeg" else rawMime
+                val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(finalMime) ?: when (kind) {
+                    "image" -> "jpg"
+                    "video" -> "mp4"
+                    "audio" -> "m4a"
+                    else -> "bin"
+                }
+                val objectPath = "${me.id}/${System.currentTimeMillis()}_${(1000..9999).random()}.$ext"
+                val publicUrl = if (shouldCompressImage) {
+                    val compressed = withContext(Dispatchers.IO) {
+                        client.compressImageFromUri(
+                            contentResolver = cr,
+                            uri = uri,
+                            maxDim = BuildConfig.IMAGE_MAX_DIM,
+                            quality = BuildConfig.IMAGE_QUALITY,
+                            preferRgb565 = BuildConfig.LOW_MEMORY_MODE
+                        )
+                    } ?: error("Could not process image")
+                    client.uploadAttachment(token, objectPath, compressed, finalMime).getOrThrow()
+                } else {
+                    val knownSize = withContext(Dispatchers.IO) {
+                        runCatching {
+                            cr.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+                        }.getOrDefault(-1L)
+                    }
+                    if (knownSize > 104_857_600L) {
+                        showToast("File exceeds 100 MB limit")
+                        return@launch
+                    }
+                    client.uploadAttachmentStream(token, objectPath, cr, uri, finalMime, knownSize).getOrThrow()
+                }
+                val label = when (kind) {
+                    "document" -> displayNameOverride ?: "Document.$ext"
+                    "voice" -> "Voice message"
+                    else -> "Sent $kind"
+                }
+                playTone(isIncoming = false)
+                client.insertMessage(
+                    token = token,
+                    senderId = me.id,
+                    receiverId = if (target == "global") null else target,
+                    content = label,
+                    replyToId = replyId,
+                    mediaUrl = publicUrl,
+                    mediaType = finalMime
+                ).onSuccess { inserted ->
+                    if (inserted != null) addOrIgnoreMessage(inserted)
+                }
+            } catch (e: Exception) {
+                showToast(e.message ?: "Upload failed")
+            } finally {
+                _state.update { it.copy(isUploading = false) }
+            }
+        }
+    }
+
+    fun uploadAndSendBytes(bytes: ByteArray, mimeType: String, ext: String, label: String) {
+        val me = _state.value.currentUser ?: return
+        val target = _state.value.activeChatId ?: return
+        val replyId = _state.value.replyToMessage?.id
+        _state.update { it.copy(isUploading = true, replyToMessage = null) }
+        viewModelScope.launch {
+            try {
+                val token = ensureFreshToken() ?: return@launch
+                val objectPath = "${me.id}/${System.currentTimeMillis()}_voice.$ext"
+                val publicUrl = client.uploadAttachment(token, objectPath, bytes, mimeType).getOrThrow()
+                playTone(isIncoming = false)
+                client.insertMessage(
+                    token = token,
+                    senderId = me.id,
+                    receiverId = if (target == "global") null else target,
+                    content = label,
+                    replyToId = replyId,
+                    mediaUrl = publicUrl,
+                    mediaType = mimeType
+                ).onSuccess { inserted ->
+                    if (inserted != null) addOrIgnoreMessage(inserted)
+                }
+            } catch (e: Exception) {
+                showToast(e.message ?: "Voice upload failed")
+            } finally {
+                _state.update { it.copy(isUploading = false) }
+            }
+        }
+    }
+
+    // Profile & Status
+    fun updateProfileInfo(realName: String, bio: String) {
+        val me = _state.value.currentUser ?: return
+        val finalName = realName.trim().ifBlank { me.realName }
+        val finalBio = bio.trim().take(140)
+        viewModelScope.launch {
+            val token = ensureFreshToken() ?: return@launch
+            val patch = JSONObject().put("real_name", finalName).put("bio", finalBio)
+            client.updateProfile(token, me.id, patch)
+                .onSuccess {
+                    val updated = me.copy(realName = finalName, bio = finalBio)
+                    _state.update { s ->
+                        s.copy(
+                            currentUser = updated,
+                            profiles = s.profiles.map { if (it.id == me.id) updated else it }
+                        )
+                    }
+                    showToast("Profile saved")
+                }
+                .onFailure { showToast(it.message ?: "Failed saving profile") }
+        }
+    }
+
+    fun updateProfilePhoto(context: Context, uri: Uri) {
+        val me = _state.value.currentUser ?: return
+        _state.update { it.copy(isUploading = true) }
+        viewModelScope.launch {
+            try {
+                val token = ensureFreshToken() ?: return@launch
+                val compressed = withContext(Dispatchers.IO) {
+                    client.compressImageFromUri(
+                        contentResolver = context.contentResolver,
+                        uri = uri,
+                        maxDim = BuildConfig.AVATAR_MAX_DIM,
+                        quality = BuildConfig.AVATAR_QUALITY,
+                        preferRgb565 = BuildConfig.LOW_MEMORY_MODE
+                    )
+                } ?: error("Could not read image")
+                val path = "avatars/${me.id}/pfp_${System.currentTimeMillis()}.jpg"
+                val url = client.uploadAttachment(token, path, compressed, "image/jpeg").getOrThrow()
+                client.updateProfile(token, me.id, JSONObject().put("avatar_url", url)).getOrThrow()
+                val updated = me.copy(avatarUrl = url)
+                _state.update { s ->
+                    s.copy(
+                        currentUser = updated,
+                        profiles = s.profiles.map { if (it.id == me.id) updated else it }
+                    )
+                }
+                showToast("Profile photo updated")
+            } catch (e: Exception) {
+                showToast(e.message ?: "Photo upload failed")
+            } finally {
+                _state.update { it.copy(isUploading = false) }
+            }
+        }
+    }
+
+    fun toggleHideStatus() {
+        val me = _state.value.currentUser ?: return
+        val next = !me.hideStatus
+        viewModelScope.launch {
+            val token = ensureFreshToken() ?: return@launch
+            client.updateProfile(token, me.id, JSONObject().put("hide_status", next))
+                .onSuccess {
+                    val updated = me.copy(hideStatus = next)
+                    _state.update { s ->
+                        s.copy(
+                            currentUser = updated,
+                            profiles = s.profiles.map { if (it.id == me.id) updated else it }
+                        )
+                    }
+                    realtime.updatePresenceVisibility(next)
+                    showToast(if (next) "Online status hidden" else "Online status visible")
+                }
+        }
+    }
+
+    fun publishTextStatus(text: String, hexColor: String) {
+        val me = _state.value.currentUser ?: return
+        viewModelScope.launch {
+            val token = ensureFreshToken() ?: return@launch
+            val patch = JSONObject()
+                .put("note_text", text.trim())
+                .put("note_song_title", hexColor)
+                .put("note_song_url", JSONObject.NULL)
+            client.updateProfile(token, me.id, patch)
+                .onSuccess {
+                    val updated = me.copy(noteText = text.trim(), noteSongTitle = hexColor, noteSongUrl = null)
+                    _state.update { s ->
+                        s.copy(
+                            currentUser = updated,
+                            profiles = s.profiles.map { if (it.id == me.id) updated else it }
+                        )
+                    }
+                    showToast("Status published")
+                }
+        }
+    }
+
+    fun publishPhotoStatus(context: Context, uri: Uri, caption: String) {
+        val me = _state.value.currentUser ?: return
+        _state.update { it.copy(isUploading = true) }
+        viewModelScope.launch {
+            try {
+                val token = ensureFreshToken() ?: return@launch
+                val compressed = withContext(Dispatchers.IO) {
+                    client.compressImageFromUri(
+                        contentResolver = context.contentResolver,
+                        uri = uri,
+                        maxDim = BuildConfig.IMAGE_MAX_DIM,
+                        quality = BuildConfig.IMAGE_QUALITY,
+                        preferRgb565 = BuildConfig.LOW_MEMORY_MODE
+                    )
+                } ?: error("Could not read image")
+                val path = "status/${me.id}/${System.currentTimeMillis()}.jpg"
+                val url = client.uploadAttachment(token, path, compressed, "image/jpeg").getOrThrow()
+                val note = caption.trim().takeIf { it.isNotBlank() }
+                val patch = JSONObject()
+                    .put("note_text", note ?: JSONObject.NULL)
+                    .put("note_song_title", "STATUS_IMAGE")
+                    .put("note_song_url", url)
+                client.updateProfile(token, me.id, patch).getOrThrow()
+                val updated = me.copy(noteText = note, noteSongTitle = "STATUS_IMAGE", noteSongUrl = url)
+                _state.update { s ->
+                    s.copy(
+                        currentUser = updated,
+                        profiles = s.profiles.map { if (it.id == me.id) updated else it }
+                    )
+                }
+                showToast("Photo status published")
+            } catch (e: Exception) {
+                showToast(e.message ?: "Status upload failed")
+            } finally {
+                _state.update { it.copy(isUploading = false) }
+            }
+        }
+    }
+
+    fun clearStatus() {
+        val me = _state.value.currentUser ?: return
+        viewModelScope.launch {
+            val token = ensureFreshToken() ?: return@launch
+            val patch = JSONObject()
+                .put("note_text", JSONObject.NULL)
+                .put("note_song_title", JSONObject.NULL)
+                .put("note_song_url", JSONObject.NULL)
+            client.updateProfile(token, me.id, patch)
+                .onSuccess {
+                    val updated = me.copy(noteText = null, noteSongTitle = null, noteSongUrl = null)
+                    _state.update { s ->
+                        s.copy(
+                            currentUser = updated,
+                            profiles = s.profiles.map { if (it.id == me.id) updated else it }
+                        )
+                    }
+                    showToast("Status deleted")
+                }
+        }
+    }
+
+    private fun addOrIgnoreMessage(item: MessageItem) {
+        _state.update { s ->
+            if (s.messages.any { it.id == item.id }) s else s.copy(messages = s.messages + item)
+        }
+    }
+
+    private fun playTone(isIncoming: Boolean) {
+        try {
+            val gen = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 35)
+            gen.startTone(if (isIncoming) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_ACK, 70)
+            viewModelScope.launch {
+                delay(200)
+                gen.release()
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    // Realtime callbacks
+    override fun onMessageInsert(record: JSONObject) {
+        viewModelScope.launch {
+            val senderId = record.optString("sender_id")
+            val known = _state.value.profiles.find { it.id == senderId }
+            val fallback = known?.let {
+                EmbeddedProfile(it.realName, it.username, it.avatarUrl, it.isAdmin, it.bio)
+            } ?: run {
+                val token = ensureFreshToken()
+                if (token != null) {
+                    client.fetchProfileById(token, senderId)?.let {
+                        EmbeddedProfile(it.realName, it.username, it.avatarUrl, it.isAdmin, it.bio)
+                    }
+                } else null
+            }
+            val msg = MessageItem.fromJson(record, fallback)
+            val s = _state.value
+            val meId = s.currentUser?.id
+            val isNew = s.messages.none { it.id == msg.id }
+            addOrIgnoreMessage(msg)
+            if (isNew && meId != null && msg.senderId != meId) {
+                val chatKey = if (msg.receiverId == null) "global" else msg.senderId
+                if (msg.receiverId == null || msg.receiverId == meId) {
+                    if (msg.senderId !in s.chatPrefs.blocked) {
+                        if (chatKey !in s.chatPrefs.muted) playTone(isIncoming = true)
+                        if (s.activeChatId != chatKey) {
+                            _state.update { cur ->
+                                val prev = cur.unreadCounts[chatKey] ?: 0
+                                cur.copy(unreadCounts = cur.unreadCounts + (chatKey to (prev + 1)))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onMessageUpdate(record: JSONObject) {
+        val updated = MessageItem.fromJson(record)
+        _state.update { s ->
+            s.copy(messages = s.messages.map {
+                if (it.id == updated.id) it.copy(content = updated.content, reactions = updated.reactions) else it
+            })
+        }
+    }
+
+    override fun onMessageDelete(oldRecord: JSONObject) {
+        val id = oldRecord.optString("id")
+        if (id.isNotBlank()) {
+            _state.update { s -> s.copy(messages = s.messages.filterNot { it.id == id }) }
+        }
+    }
+
+    override fun onProfileInsert(record: JSONObject) {
+        val profile = UserProfile.fromJson(record)
+        _state.update { s ->
+            if (s.profiles.any { it.id == profile.id }) s else s.copy(profiles = s.profiles + profile)
+        }
+    }
+
+    override fun onProfileUpdate(record: JSONObject) {
+        val profile = UserProfile.fromJson(record)
+        _state.update { s ->
+            s.copy(
+                profiles = s.profiles.map { if (it.id == profile.id) profile else it },
+                currentUser = if (s.currentUser?.id == profile.id) profile else s.currentUser
+            )
+        }
+    }
+
+    override fun onPresenceSync(onlineUserIds: Set<String>) {
+        _state.update { it.copy(onlineUserIds = onlineUserIds) }
+    }
+
+    override fun onPresenceLeave(userId: String) {
+        val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+        _state.update { it.copy(lastSeenMap = it.lastSeenMap + (userId to "last seen today at $time")) }
+    }
+
+    override fun onTypingBroadcast(senderId: String, target: String) {
+        _state.update {
+            it.copy(typingMap = it.typingMap + (senderId to TypingEntry(target, System.currentTimeMillis())))
+        }
+    }
+
+    override fun onCleared() {
+        realtime.stop()
+        super.onCleared()
+    }
+}

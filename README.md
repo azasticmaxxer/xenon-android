@@ -1,0 +1,90 @@
+# Xenon for Android
+
+**Xenon for Android** is a native Kotlin and Jetpack Compose messaging client built for speed, reliability, and parity with the Xenon web experience (`xenon-lemon.vercel.app`). It connects directly to the live Supabase backend—sharing the exact same user profiles, Global Chat room, private direct messages, interactive polls, status updates, attachments, online presence, and real-time typing indicators across Android, desktop, and web.
+
+To give every phone the best possible experience without sacrificing features, Xenon ships in **two separate, purpose-tuned release editions** compiled from the same unified codebase:
+
+| Feature / Spec | Legacy Edition (`legacy`) | Modern Edition (`modern`) |
+| --- | --- | --- |
+| **Target Devices** | Older & budget phones (e.g., Vivo Y91/Y91i, Redmi 7A/8A, 2–3 GB RAM, eMMC 5.1) | Mid-range & flagship phones (4–16 GB RAM, UFS storage, 90/120 Hz OLED) |
+| **Android Version** | Android **7.0+** (`minSdk 24`, `targetSdk 35`) | Android **10+** (`minSdk 29`, `targetSdk 35`) |
+| **CPU Architecture** | `armeabi-v7a` (32-bit) + `arm64-v8a` (64-bit) | `arm64-v8a` (pure 64-bit) |
+| **Image Decoding** | `RGB_565` (half bitmap RAM), no fade jank | Full `ARGB_8888`, smooth crossfade |
+| **Image Upload Cap** | `1024px`, JPEG quality `74` (avatars `320px`) | `1600px`, JPEG quality `85` (avatars `512px`) |
+| **Coil Memory / Disk Cache** | `12%` heap / `40 MB` disk | `25%` heap / `150 MB` disk |
+| **WebSocket Backoff** | Exponential `2s → 30s` (battery-friendly) | Exponential `2s → 25s` |
+| **Typing Sweeper Interval** | `2500 ms` | `1500 ms` |
+| **Feature Parity** | **100% identical features** | **100% identical features** |
+
+See the dedicated release descriptions for full details:
+- [**Xenon Legacy Edition (Old Devices)**](docs/LEGACY_EDITION.md)
+- [**Xenon Modern Edition (New Devices)**](docs/MODERN_EDITION.md)
+
+---
+
+## Core Features (Included in Both Editions)
+
+- **Google Sign-In (Chrome Custom Tabs + PKCE)** — Secure OAuth 2.0 PKCE authentication returning directly to `xenon://login-callback`, with automatic session persistence and silent token refresh. Never hits WebView `disallowed_useragent` blocks.
+- **Real-Time Messaging (Supabase Phoenix v1 WebSocket)** — Instant delivery for Global Chat and 1-on-1 direct messages, with live `INSERT`, `UPDATE`, and `DELETE` postgres change streams, online presence (`online_users`), last-seen timestamps, and throttled typing broadcasts (`typing_room`).
+- **Complete Chat Controls** — Replies/quotes, message forwarding with searchable contact picker, copy to clipboard, star/unstar, edit for own text messages (`(edited)`), delete for everyone, pin/unpin chats, mute/unmute, archive/unarchive, block/unblock, and local clear chat.
+- **Interactive Polls** — Create multi-option polls (`[POLL]{q, opts}`) with animated percentage bars, vote totals, and toggleable single-choice voting synchronized in real time via `reactions`.
+- **Rich Media & Voice Notes** — Photos, videos, audio files, documents (streamed directly without loading huge files into RAM), live camera capture via `FileProvider`, animated **GIFs via GIPHY** search & trending, and hold-to-record **AAC voice messages** with inline `MediaPlayer` playback.
+- **Status Updates** — Publish text status updates using the five Xenon color themes or upload photo statuses, and view contact updates inside a fullscreen 6-second progress-bar story viewer.
+- **Dark & Light Themes** — Exact color parity with the Xenon web CSS palette (`#111B21`, `#202C33`, `#0B141A`, `#005C4B`, `#00A884`, `#53BDEB`, `#F15C6D`), switchable instantly from the top bar or settings.
+- **Admin Directory** — Admins can inspect total registered users, live online counts, and user availability in real time.
+
+---
+
+## Tech Stack & Architecture
+
+- **Language & UI:** Kotlin 1.9.24, Jetpack Compose, Material 3, Compose BOM `2024.09.00`
+- **Networking & Realtime:** OkHttp 4.12.0 (REST + Phoenix v1 WebSocket + streaming `RequestBody` uploads)
+- **Media Loading:** Coil 2.7.0 (`coil-compose` + `coil-gif` with `ImageDecoder` on API 28+ and `GifDecoder` fallback on API 24–27)
+- **Authentication:** AndroidX Browser 1.8.0 (Chrome Custom Tabs) + PKCE SHA-256
+- **Build & Shrinking:** Gradle 8.8, AGP 8.5.2, R8 code minification, resource shrinking, `coreLibraryDesugaring` for `java.time` on Android 7.0–7.1
+
+### Project Structure
+
+```text
+app/src/main/java/app/xenon/android/
+├── XenonApp.kt                 # Edition-aware Coil ImageLoader configuration
+├── MainActivity.kt             # Edge-to-edge host, deep link handler, modals
+├── XenonViewModel.kt           # Unified state, auth, messaging, uploads, realtime
+├── data/
+│   ├── Models.kt               # Domain models matching Supabase schema
+│   ├── PrefsStore.kt           # Session, PKCE verifier, theme, and chat prefs
+│   ├── SupabaseClient.kt       # Auth, PostgREST, streaming Storage, GIPHY client
+│   └── SupabaseRealtime.kt     # Phoenix v1 WebSocket with exponential backoff
+└── ui/
+    ├── theme/XenonTheme.kt     # Dark & Light Xenon color palettes
+    ├── components/
+    │   ├── CommonComponents.kt # Avatars, Google mark, linkified text, polls, voice player
+    │   └── Overlays.kt         # Action sheets, dialogs, status & media viewers, call UI
+    └── screens/
+        ├── LoginScreen.kt      # Splash & Google OAuth entry screen
+        ├── MainScreen.kt       # Chats, Status, Starred, Archived tabs
+        └── ChatScreen.kt       # Message feed, wallpaper cache, composer, pickers
+```
+
+---
+
+## Building from Source
+
+1. Copy `xenon.properties.example` to `xenon.properties` and fill in your Supabase URL, publishable key, and optional GIPHY key:
+   ```properties
+   SUPABASE_URL=https://your-project-ref.supabase.co
+   SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key_here
+   GIPHY_API_KEY=your_giphy_api_key_here
+   ```
+2. Add `xenon://login-callback` under **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**.
+3. Build either or both R8-shrunk release APKs:
+   ```bash
+   gradle assembleLegacyRelease assembleModernRelease
+   ```
+   *(Provide your own keystore via `xenon-release.jks` or `XENON_STORE_PASS` / `XENON_KEY_ALIAS` / `XENON_KEY_PASS` environment variables.)*
+
+---
+
+## License
+
+Copyright © 2026 Xenon. All rights reserved.

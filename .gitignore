@@ -1,0 +1,13 @@
+*.iml
+.gradle/
+/local.properties
+/xenon.properties
+/xenon-release.jks
+/keystore.properties
+/.idea/
+/build/
+/app/build/
+.DS_Store
+*.apk
+*.aab
+*.log
