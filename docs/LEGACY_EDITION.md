@@ -4,7 +4,8 @@
 **Version:** `1.0.0-legacy`  
 **Target OS:** Android 7.0 Nougat through Android 15 (`minSdk 24`, `targetSdk 35`)  
 **Architectures:** `armeabi-v7a` (32-bit ARM) and `arm64-v8a` (64-bit ARM)  
-**APK File:** `Xenon-v1.0.0-Legacy-OldDevices.apk`
+**APK File:** `Xenon-v1.0.0-Legacy-OldDevices.apk`  
+**Web App:** [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/)
 
 ---
 
@@ -76,3 +77,11 @@ If you are installing on a **Vivo / Funtouch OS** device and want uninterrupted 
 ## Who Should Choose Legacy vs. Modern?
 
 Pick **Legacy Edition** if your phone runs **Android 7, 8, or 9**, uses a **32-bit ARM OS**, has **2–3 GB of RAM**, has limited **16–32 GB storage**, or you notice lag in heavier modern messaging apps. If you have a newer 64-bit phone on **Android 10 or above** with 4 GB+ RAM, install **Xenon Modern Edition** for sharper image fidelity, larger media caches, and pure `arm64-v8a` optimization.
+
+---
+
+## Use Xenon on the Web & Stay Tuned for Updates
+
+Want to message from your laptop or desktop too? Open the **Xenon Web App** at [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/) — your Google account, messages, polls, statuses, and media stay synced in real time with Android.
+
+**Updates will keep rolling out regularly** with fixes, further speed optimizations for older phones, and new features. Keep an eye on the [Releases page](https://github.com/azasticmaxxer/xenon-android/releases) (or click **Watch** on the repository) so you always have the latest build!

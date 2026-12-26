@@ -9,6 +9,16 @@ To give every phone the best possible experience without sacrificing features, X
 - **Legacy Edition (Old Devices / Vivo Y91, Android 7.0+, 2.1 MB):** [Download `Xenon-v1.0.0-Legacy-OldDevices.apk`](https://github.com/azasticmaxxer/xenon-android/raw/main/releases/Xenon-v1.0.0-Legacy-OldDevices.apk) · [Full Description (1,240+ words)](docs/LEGACY_EDITION.md)
 - **Modern Edition (New Devices, Android 10+, `arm64-v8a`, 3.6 MB):** [Download `Xenon-v1.0.0-Modern-NewDevices.apk`](https://github.com/azasticmaxxer/xenon-android/raw/main/releases/Xenon-v1.0.0-Modern-NewDevices.apk) · [Full Description (1,140+ words)](docs/MODERN_EDITION.md)
 
+## Web App
+
+You can also use Xenon instantly on desktop or mobile in any browser — with all your chats, profiles, polls, statuses, and media synced in real time with Android:
+
+- **Xenon Web App:** [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/)
+
+## Ongoing Updates
+
+Active development is underway! **New updates, performance improvements, and features will keep rolling out** for both the **Legacy** and **Modern** Android editions as well as the web app. Star or **Watch** this repository and check the [Releases page](https://github.com/azasticmaxxer/xenon-android/releases) regularly so you don't miss new builds.
+
 | Feature / Spec | Legacy Edition (`legacy`) | Modern Edition (`modern`) |
 | --- | --- | --- |
 | **Target Devices** | Older & budget phones (e.g., Vivo Y91/Y91i, Redmi 7A/8A, 2–3 GB RAM, eMMC 5.1) | Mid-range & flagship phones (4–16 GB RAM, UFS storage, 90/120 Hz OLED) |
