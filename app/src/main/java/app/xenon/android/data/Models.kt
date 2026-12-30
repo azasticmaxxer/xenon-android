@@ -167,6 +167,8 @@ data class PendingShare(
     val imageUri: android.net.Uri? = null
 )
 
+enum class TickState { SENT, DELIVERED, READ }
+
 data class ChatListRow(
     val id: String, // "global" or peer userId
     val name: String,
@@ -178,7 +180,9 @@ data class ChatListRow(
     val isTyping: Boolean,
     val isPinned: Boolean,
     val isMuted: Boolean,
-    val isGlobal: Boolean
+    val isGlobal: Boolean,
+    val lastMsgIsMine: Boolean = false,
+    val lastMsgTick: TickState = TickState.DELIVERED
 )
 
 data class MediaViewerPayload(

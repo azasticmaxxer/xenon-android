@@ -4,14 +4,20 @@
 
 To give every phone the best possible experience without sacrificing features, Xenon ships in **two separate, purpose-tuned release editions** compiled from the same unified codebase:
 
-## Direct APK Downloads (v1.3.0)
+## Direct APK Downloads (v1.4.0)
 
 **Both editions install and run on Android 7.0 through Android 15 (`minSdk 24`, `armeabi-v7a` + `arm64-v8a`)** — including the **Vivo Y91**! The difference is strictly how each build is tuned for memory, image fidelity, caching, and responsiveness:
 
-- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.3.0-Legacy-OldDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.3.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
-- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.3.0-Modern-NewDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.3.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
+- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.4.0-Legacy-OldDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.4.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
+- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.4.0-Modern-NewDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.4.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
 
-> **This is the last manual install you'll need!** Starting with `v1.3.0`, Xenon checks for updates automatically and lets you download and install future bug fixes right inside **Profile & Settings → App Updates**.
+> **Already on `v1.3.0`?** Open **Profile & Settings → App Updates** inside Xenon to download and install `v1.4.0` right from the app!
+
+### What's New in v1.4.0
+- **Exact WhatsApp-Style Double Ticks (`SENT` / `DELIVERED` / `READ`):** Custom vector-drawn overlapping checkmarks inside every outgoing bubble **and** inline in the chat list—with smooth animated transition to WhatsApp blue (`#53BDEB` dark / `#34B7F1` light).
+- **WhatsApp Speech-Bubble Tails & Inline Timestamps:** Authentic corner tails on grouped messages, subtle elevation shadows, inline bottom-right timestamps + ticks inside bubbles, and translucent dark pill badges on captionless photos/videos.
+- **Formal, Executive Redesign:** Refined dark/light surface hierarchy, elevated Login card with gradient backdrop, rounded pill search bars, hairline dividers, formal empty states, overlapping reaction pills, clean quoted-reply accent bars, animated poll progress bars with checkmarks, and mini waveform voice players.
+- **Smooth Animations Throughout:** Slide transitions between chat list and conversations, `Crossfade` tab switching, animated filter pills, animated 3-dot typing bubble, morphing Mic ↔ Send button with pulsing record halo & live timer, smooth expanding reply/attach/emoji/GIF drawers, spring reaction pop-ins, and animated jump-to-message highlights.
 
 ### What's New in v1.3.0
 - **Built-In In-App Updater (`Settings → App Updates`):** Check for new bug fixes and updates directly inside Xenon without ever opening GitHub.

@@ -1,10 +1,10 @@
 # Xenon Legacy Edition — Built for Old & Budget Android Devices
 
 **Package:** `app.xenon.android`  
-**Version:** `1.3.0-legacy`  
+**Version:** `1.4.0-legacy`  
 **Supported OS:** Android 7.0 Nougat through Android 15 (`minSdk 24`, `targetSdk 35`) — *tuned specifically for Android 7–9 and low-RAM devices*  
 **Architectures:** `armeabi-v7a` (32-bit ARM) and `arm64-v8a` (64-bit ARM)  
-**APK File:** `Xenon-v1.3.0-Legacy-OldDevices.apk`  
+**APK File:** `Xenon-v1.4.0-Legacy-OldDevices.apk`  
 **Web App:** [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/)
 
 ---
@@ -60,16 +60,15 @@ Every single feature from the Xenon web app and Modern Edition is included witho
 - **Status Updates** — Publish text statuses in five Xenon colors or upload photo statuses, with a 6-second fullscreen story viewer.
 - **Profile, Privacy & Themes** — Edit display name, bio, and profile photo; toggle online status visibility; switch between Dark and Light modes; and view the Admin Directory (for admin accounts).
 - **Pulsing Call Overlay** — Encrypted Voice/Video call UI matching the web experience.
-- **v1.1.0–v1.3.0 Highlights:** Built-in **In-App Updater** (`Profile & Settings → App Updates`) with live progress bar, edition filtering, and native APK installer; Google Sign-In completely removed (instant native Username + Password auth, zero browser dependency); swipe-to-reply with haptics; double-tap ❤️ quick reactions; pin messages to chat header; tap quoted reply to jump & highlight; rich text formatting (`*bold*`, `_italic_`, `~strike~`, `` `code` ``); voice playback speed (`1x` / `1.5x` / `2x`); 5 custom chat wallpapers; adjustable text size (`Small` / `Normal` / `Large`); per-chat saved drafts; native incoming message notifications; Android Share Target (`ACTION_SEND` text & images); chat transcript export; searchable Starred messages; message info timestamps/reaction count; and live Realtime connection indicator dot.
+- **v1.1.0–v1.4.0 Highlights:** **Formal redesign & smooth animations**; **exact vector WhatsApp-style double ticks** (`SENT` / `DELIVERED` / `READ` blue `#53BDEB` / `#34B7F1`) inside bubbles **and** inline in the chat list; **WhatsApp speech-bubble tails** with message grouping & inline bottom-right timestamps; overlapping animated reaction pills; animated 3-dot typing bubble; morphing Mic ↔ Send button with pulsing record halo & live timer; animated poll bars with checkmarks; mini waveform voice players; built-in **In-App Updater** (`Profile & Settings → App Updates`); Username + Password auth only; swipe-to-reply; double-tap ❤️; pinned messages; jump-to-quote; rich text formatting; voice playback speed; 5 wallpapers; adjustable text size; drafts; notifications; share target; chat export; searchable Starred; message info; and live Realtime status dot.
 
 ---
 
 ## Installation Instructions
 
-1. Download **`Xenon-v1.3.0-Legacy-OldDevices.apk`** on your Android device.
-2. Tap the downloaded APK file to open the installer. If prompted, enable **Install unknown apps** for your browser or file manager.
-3. Tap **Install**, launch **Xenon**, pick a **username + password**, and tap **Continue**.
-4. **Future updates:** Open **Profile & Settings → App Updates** inside Xenon whenever a dot appears on your avatar to download and install bug fixes directly—no need to visit GitHub again!
+1. **Already on `v1.3.0`?** Just open **Profile & Settings → App Updates** inside Xenon to download and install `v1.4.0` automatically!
+2. **Fresh install:** Download **`Xenon-v1.4.0-Legacy-OldDevices.apk`** on your Android device, tap to install, and allow **Install unknown apps** if prompted.
+3. Launch **Xenon**, pick a **username + password**, and tap **Continue**.
 
 If you are installing on a **Vivo / Funtouch OS** device and want uninterrupted real-time messages while Xenon is open or recently switched away, check **Settings → Battery → High background power consumption** and allow Xenon if needed.
 

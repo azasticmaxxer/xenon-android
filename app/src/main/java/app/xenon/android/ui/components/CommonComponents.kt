@@ -5,8 +5,12 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.*
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,19 +21,29 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -39,11 +53,14 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.xenon.android.R
 import app.xenon.android.data.PollData
+import app.xenon.android.data.TickState
 import app.xenon.android.ui.theme.LocalXenonColors
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
@@ -51,6 +68,187 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+
+/**
+ * Exact WhatsApp-style speech bubble shape with a subtle top-corner tail on the
+ * first message of a sender group and clean rounded corners on grouped messages.
+ */
+class WhatsAppBubbleShape(
+    private val isMine: Boolean,
+    private val showTail: Boolean,
+    private val cornerRadiusDp: Dp = 10.dp,
+    private val tailWidthDp: Dp = 7.dp
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Outline {
+        val r = with(density) { cornerRadiusDp.toPx() }.coerceAtMost(minOf(size.width, size.height) / 2f)
+        val t = if (showTail) with(density) { tailWidthDp.toPx() } else 0f
+        val path = Path().apply {
+            if (isMine) {
+                val bodyRight = size.width - t
+                moveTo(r, 0f)
+                if (showTail) {
+                    // Top edge out into WhatsApp outgoing right tail
+                    lineTo(size.width - 1.5f, 0f)
+                    quadraticBezierTo(size.width + 0.5f, 0f, size.width - 1.2f, 2.2f)
+                    lineTo(bodyRight, t * 1.45f)
+                } else {
+                    lineTo(bodyRight - r, 0f)
+                    quadraticBezierTo(bodyRight, 0f, bodyRight, r)
+                }
+                lineTo(bodyRight, size.height - r)
+                quadraticBezierTo(bodyRight, size.height, bodyRight - r, size.height)
+                lineTo(r, size.height)
+                quadraticBezierTo(0f, size.height, 0f, size.height - r)
+                lineTo(0f, r)
+                quadraticBezierTo(0f, 0f, r, 0f)
+            } else {
+                val bodyLeft = t
+                if (showTail) {
+                    // WhatsApp incoming left tail
+                    moveTo(1.5f, 0f)
+                    lineTo(size.width - r, 0f)
+                } else {
+                    moveTo(bodyLeft + r, 0f)
+                    lineTo(size.width - r, 0f)
+                }
+                quadraticBezierTo(size.width, 0f, size.width, r)
+                lineTo(size.width, size.height - r)
+                quadraticBezierTo(size.width, size.height, size.width - r, size.height)
+                lineTo(bodyLeft + r, size.height)
+                quadraticBezierTo(bodyLeft, size.height, bodyLeft, size.height - r)
+                if (showTail) {
+                    lineTo(bodyLeft, t * 1.45f)
+                    lineTo(1.2f, 2.2f)
+                    quadraticBezierTo(-0.5f, 0f, 1.5f, 0f)
+                } else {
+                    lineTo(bodyLeft, r)
+                    quadraticBezierTo(bodyLeft, 0f, bodyLeft + r, 0f)
+                }
+            }
+            close()
+        }
+        return Outline.Generic(path)
+    }
+}
+
+/**
+ * Vector-drawn WhatsApp checkmarks matching exact overlapping proportions,
+ * stroke weight, and read-blue color transition animation.
+ */
+@Composable
+fun WhatsAppTicks(
+    state: TickState,
+    modifier: Modifier = Modifier,
+    sizeDp: Dp = 16.dp,
+    overrideDefaultColor: Color? = null,
+    overrideReadColor: Color? = null
+) {
+    val c = LocalXenonColors.current
+    val isRead = state == TickState.READ
+    val targetColor = if (isRead) (overrideReadColor ?: c.tickRead) else (overrideDefaultColor ?: c.tickDefault)
+    val animatedColor by animateColorAsState(
+        targetValue = targetColor,
+        animationSpec = tween(durationMillis = 280),
+        label = "tickColor"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isRead) 1f else 0.96f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "tickScale"
+    )
+
+    val width = if (state == TickState.SENT) sizeDp * 0.72f else sizeDp
+    val height = sizeDp * 0.68f
+
+    Canvas(
+        modifier = modifier
+            .size(width = width, height = height)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+    ) {
+        val w = size.width
+        val h = size.height
+        val strokePx = (1.42.dp.toPx()).coerceAtLeast(1.8f)
+        val stroke = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+        if (state == TickState.SENT) {
+            val check = Path().apply {
+                moveTo(w * 0.14f, h * 0.56f)
+                lineTo(w * 0.42f, h * 0.84f)
+                lineTo(w * 0.88f, h * 0.18f)
+            }
+            drawPath(check, color = animatedColor, style = stroke)
+        } else {
+            // Left checkmark (full WhatsApp tick)
+            val first = Path().apply {
+                moveTo(w * 0.06f, h * 0.55f)
+                lineTo(w * 0.27f, h * 0.82f)
+                lineTo(w * 0.63f, h * 0.18f)
+            }
+            // Right parallel checkmark (shifted ~32% right, intersecting cleanly)
+            val second = Path().apply {
+                moveTo(w * 0.40f, h * 0.70f)
+                lineTo(w * 0.52f, h * 0.82f)
+                lineTo(w * 0.92f, h * 0.18f)
+            }
+            drawPath(first, color = animatedColor, style = stroke)
+            drawPath(second, color = animatedColor, style = stroke)
+        }
+    }
+}
+
+/**
+ * Smooth 3-dot staggered WhatsApp typing indicator.
+ */
+@Composable
+fun TypingDotsIndicator(
+    color: Color = LocalXenonColors.current.textMuted,
+    dotSize: Dp = 6.dp
+) {
+    val transition = rememberInfiniteTransition(label = "typing")
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+    ) {
+        for (i in 0..2) {
+            val offsetY by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = -5f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 480, delayMillis = i * 140, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "dot$i"
+            )
+            val alpha by transition.animateFloat(
+                initialValue = 0.4f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 480, delayMillis = i * 140, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "dotAlpha$i"
+            )
+            Box(
+                modifier = Modifier
+                    .size(dotSize)
+                    .graphicsLayer {
+                        translationY = offsetY
+                        this.alpha = alpha
+                    }
+                    .clip(CircleShape)
+                    .background(color)
+            )
+        }
+    }
+}
 
 @Composable
 fun UserAvatar(
@@ -67,7 +265,8 @@ fun UserAvatar(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(CircleShape)
-                    .background(c.bgInput),
+                    .background(c.accent.copy(alpha = if (c.isDark) 0.22f else 0.14f))
+                    .border(1.dp, c.accent.copy(alpha = 0.3f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -104,11 +303,11 @@ fun UserAvatar(
         if (showOnlineDot) {
             Box(
                 modifier = Modifier
-                    .size(size * 0.27f)
+                    .size((size * 0.27f).coerceAtLeast(10.dp))
                     .align(Alignment.BottomEnd)
                     .clip(CircleShape)
                     .background(c.bgPanel)
-                    .padding(2.dp)
+                    .padding(1.8.dp)
                     .clip(CircleShape)
                     .background(c.accent)
             )
@@ -145,7 +344,7 @@ fun LinkifiedMessageText(
                         addStyle(
                             SpanStyle(
                                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                background = Color(0x33000000)
+                                background = Color(0x28000000)
                             ),
                             start,
                             length
@@ -183,7 +382,7 @@ fun LinkifiedMessageText(
     @Suppress("DEPRECATION")
     ClickableText(
         text = annotated,
-        style = TextStyle(color = color, fontSize = fontSizeSp.sp, lineHeight = (fontSizeSp + 5.5f).sp),
+        style = TextStyle(color = color, fontSize = fontSizeSp.sp, lineHeight = (fontSizeSp + 5f).sp),
         onClick = { offset ->
             annotated.getStringAnnotations("URL", offset, offset).firstOrNull()?.let { ann ->
                 runCatching {
@@ -205,56 +404,83 @@ fun PollBubbleContent(
     val totalVotes = remember(reactions, poll) {
         poll.options.indices.sumOf { reactions["opt_$it"]?.size ?: 0 }
     }
-    Column(modifier = Modifier.widthIn(min = 210.dp, max = 280.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier = Modifier.widthIn(min = 215.dp, max = 278.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text(
             text = poll.question,
             color = c.textPrimary,
             fontSize = 14.5.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.SemiBold,
+            lineHeight = 19.sp
+        )
+        Text(
+            text = if (totalVotes == 1) "1 vote" else "$totalVotes votes",
+            color = c.msgMeta,
+            fontSize = 11.sp
         )
         poll.options.forEachIndexed { idx, option ->
             val voters = reactions["opt_$idx"].orEmpty()
             val voted = currentUserId in voters
-            val pct = if (totalVotes > 0) (voters.size * 100f / totalVotes).toInt() else 0
-            Box(
+            val targetFraction = if (totalVotes > 0) (voters.size.toFloat() / totalVotes.toFloat()).coerceIn(0f, 1f) else 0f
+            val animFraction by animateFloatAsState(
+                targetValue = targetFraction,
+                animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+                label = "pollBar$idx"
+            )
+            val pct = (targetFraction * 100f).toInt()
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(c.quoteBg)
-                    .border(
-                        width = 1.dp,
-                        color = if (voted) c.accent else c.border,
-                        shape = RoundedCornerShape(7.dp)
-                    )
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable { onVote(idx) }
+                    .padding(vertical = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                if (pct > 0) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(pct / 100f)
-                            .matchParentSize()
-                            .background(Color(0x4200A884))
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(if (voted) c.accent else Color.Transparent)
+                            .border(1.5.dp, if (voted) c.accent else c.textMuted, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (voted) {
+                            Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                        }
+                    }
                     Text(
                         text = option,
                         color = c.textPrimary,
-                        fontSize = 13.sp,
+                        fontSize = 13.5.sp,
+                        fontWeight = if (voted) FontWeight.Medium else FontWeight.Normal,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        modifier = Modifier.weight(1f)
                     )
                     Text(
                         text = "${voters.size} ($pct%)",
-                        color = c.textSecondary,
-                        fontSize = 11.5.sp
+                        color = c.msgMeta,
+                        fontSize = 11.sp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 26.dp)
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(c.quoteBg)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(animFraction)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(c.accent)
                     )
                 }
             }
@@ -262,12 +488,18 @@ fun PollBubbleContent(
     }
 }
 
+private val StaticWaveHeights = listOf(
+    0.32f, 0.55f, 0.80f, 0.42f, 0.68f, 0.94f, 0.50f, 0.72f, 0.36f, 0.85f,
+    0.62f, 0.44f, 0.90f, 0.58f, 0.76f, 0.34f, 0.64f, 0.88f, 0.48f, 0.70f,
+    0.38f, 0.60f, 0.78f, 0.40f
+)
+
 @Composable
 fun VoicePlayerBubble(url: String) {
     val c = LocalXenonColors.current
     var isPlaying by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
-    var durationLabel by remember { mutableStateOf("Voice") }
+    var durationLabel by remember { mutableStateOf("0:00") }
     var speed by remember { mutableFloatStateOf(1f) }
     val playerHolder = remember { mutableStateOf<MediaPlayer?>(null) }
 
@@ -285,18 +517,18 @@ fun VoicePlayerBubble(url: String) {
         while (isPlaying) {
             val mp = playerHolder.value
             if (mp != null && mp.duration > 0) {
-                progress = mp.currentPosition.toFloat() / mp.duration
+                progress = (mp.currentPosition.toFloat() / mp.duration).coerceIn(0f, 1f)
                 val secs = mp.currentPosition / 1000
                 durationLabel = String.format(Locale.US, "%d:%02d", secs / 60, secs % 60)
             }
-            delay(150)
+            delay(120)
         }
     }
 
     Row(
         modifier = Modifier
-            .width(235.dp)
-            .padding(top = 4.dp),
+            .width(244.dp)
+            .padding(top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(
@@ -322,6 +554,8 @@ fun VoicePlayerBubble(url: String) {
                             )
                             setDataSource(url)
                             setOnPreparedListener {
+                                val totalSecs = (it.duration / 1000).coerceAtLeast(0)
+                                durationLabel = String.format(Locale.US, "%d:%02d", totalSecs / 60, totalSecs % 60)
                                 runCatching { it.playbackParams = it.playbackParams.setSpeed(speed) }
                                 it.start()
                                 isPlaying = true
@@ -329,7 +563,6 @@ fun VoicePlayerBubble(url: String) {
                             setOnCompletionListener {
                                 isPlaying = false
                                 progress = 0f
-                                durationLabel = "Voice"
                             }
                             prepareAsync()
                         }
@@ -351,16 +584,30 @@ fun VoicePlayerBubble(url: String) {
         }
         Spacer(Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
-            LinearProgressIndicator(
-                progress = { progress },
-                color = c.accent,
-                trackColor = c.quoteBg,
+            val activeColor = c.tickRead
+            val inactiveColor = c.msgMeta.copy(alpha = 0.35f)
+            Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-            )
-            Spacer(Modifier.height(3.dp))
+                    .height(22.dp)
+            ) {
+                val count = StaticWaveHeights.size
+                val barW = 2.6.dp.toPx()
+                val gap = (size.width - count * barW) / (count - 1).coerceAtLeast(1)
+                for (i in 0 until count) {
+                    val frac = i.toFloat() / count.toFloat()
+                    val h = (size.height * StaticWaveHeights[i]).coerceAtLeast(3.dp.toPx())
+                    val x = i * (barW + gap)
+                    val y = (size.height - h) / 2f
+                    drawRoundRect(
+                        color = if (frac <= progress) activeColor else inactiveColor,
+                        topLeft = Offset(x, y),
+                        size = Size(barW, h),
+                        cornerRadius = CornerRadius(barW / 2f, barW / 2f)
+                    )
+                }
+            }
+            Spacer(Modifier.height(2.dp))
             Text(text = durationLabel, color = c.msgMeta, fontSize = 10.5.sp)
         }
         Spacer(Modifier.width(6.dp))
@@ -395,18 +642,19 @@ fun ToastBanner(message: String?, modifier: Modifier = Modifier) {
     val c = LocalXenonColors.current
     AnimatedVisibility(
         visible = !message.isNullOrBlank(),
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 2 },
+        exit = fadeOut(tween(160)) + slideOutVertically(tween(180)) { it / 2 },
         modifier = modifier
     ) {
         Box(
             modifier = Modifier
+                .shadow(6.dp, RoundedCornerShape(999.dp), ambientColor = c.bubbleShadow, spotColor = c.bubbleShadow)
                 .clip(RoundedCornerShape(999.dp))
                 .background(c.bgHeader)
-                .border(1.dp, c.accent, RoundedCornerShape(999.dp))
+                .border(1.dp, c.accent.copy(alpha = 0.65f), RoundedCornerShape(999.dp))
                 .padding(horizontal = 18.dp, vertical = 9.dp)
         ) {
-            Text(text = message.orEmpty(), color = c.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = message.orEmpty(), color = c.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         }
     }
 }

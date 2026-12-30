@@ -1,10 +1,10 @@
 # Xenon Modern Edition — Built for New & Flagship Android Devices
 
 **Package:** `app.xenon.android`  
-**Version:** `1.3.0-modern`  
+**Version:** `1.4.0-modern`  
 **Supported OS:** Android 7.0 Nougat through Android 15 (`minSdk 24`, `targetSdk 35`) — *tuned specifically for Android 10–15 and high-spec devices*  
 **Architectures:** `armeabi-v7a` (32-bit ARM) and `arm64-v8a` (64-bit ARM)  
-**APK File:** `Xenon-v1.3.0-Modern-NewDevices.apk`  
+**APK File:** `Xenon-v1.4.0-Modern-NewDevices.apk`  
 **Web App:** [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/)
 
 ---
@@ -60,16 +60,15 @@ Both editions share the exact same Jetpack Compose screens, Supabase Realtime pr
 - **Status Updates & Story Viewer** — Create text statuses across all five Xenon background themes or upload high-resolution photo statuses, and view updates with a smooth 6-second progress bar.
 - **Profile, Privacy & Theme Switching** — Update display name, about/bio, and profile photo; toggle online status visibility; switch instantly between Dark Mode and Light Mode; and access the Admin Directory (for admin accounts).
 - **Pulsing Call Overlay** — Encrypted Voice and Video call UI matching the web app.
-- **v1.1.0–v1.3.0 Highlights:** Built-in **In-App Updater** (`Profile & Settings → App Updates`) with live progress bar, edition filtering, and native APK installer; Google Sign-In completely removed (instant native Username + Password auth, zero browser dependency); swipe-to-reply with haptics; double-tap ❤️ quick reactions; pin messages to chat header; tap quoted reply to jump & highlight; rich text formatting (`*bold*`, `_italic_`, `~strike~`, `` `code` ``); voice playback speed (`1x` / `1.5x` / `2x`); 5 custom chat wallpapers; adjustable text size (`Small` / `Normal` / `Large`); per-chat saved drafts; native incoming message notifications; Android Share Target (`ACTION_SEND` text & images); chat transcript export; searchable Starred messages; message info timestamps/reaction count; and live Realtime connection indicator dot.
+- **v1.1.0–v1.4.0 Highlights:** **Formal redesign & smooth animations**; **exact vector WhatsApp-style double ticks** (`SENT` / `DELIVERED` / `READ` blue `#53BDEB` / `#34B7F1`) inside bubbles **and** inline in the chat list; **WhatsApp speech-bubble tails** with message grouping & inline bottom-right timestamps; overlapping animated reaction pills; animated 3-dot typing bubble; morphing Mic ↔ Send button with pulsing record halo & live timer; animated poll bars with checkmarks; mini waveform voice players; built-in **In-App Updater** (`Profile & Settings → App Updates`); Username + Password auth only; swipe-to-reply; double-tap ❤️; pinned messages; jump-to-quote; rich text formatting; voice playback speed; 5 wallpapers; adjustable text size; drafts; notifications; share target; chat export; searchable Starred; message info; and live Realtime status dot.
 
 ---
 
 ## Installation Instructions
 
-1. Download **`Xenon-v1.3.0-Modern-NewDevices.apk`** on any Android 7.0–15 phone (optimized for Android 10+ / 4 GB+ RAM).
-2. Open the APK from your notifications or file manager. If prompted, allow **Install unknown apps** for your browser/Downloads app.
-3. Tap **Install**, launch **Xenon**, pick a **username + password**, and tap **Continue**.
-4. **Future updates:** Open **Profile & Settings → App Updates** inside Xenon whenever a dot appears on your avatar to download and install bug fixes directly—no need to visit GitHub again!
+1. **Already on `v1.3.0`?** Just open **Profile & Settings → App Updates** inside Xenon to download and install `v1.4.0` automatically!
+2. **Fresh install:** Download **`Xenon-v1.4.0-Modern-NewDevices.apk`** on any Android 7.0–15 phone (optimized for Android 10+ / 4 GB+ RAM), tap to install, and allow **Install unknown apps** if prompted.
+3. Launch **Xenon**, pick a **username + password**, and tap **Continue**.
 
 Both `Legacy` and `Modern` APKs share the exact same package name (`app.xenon.android`), universal Android 7.0–15 support, and release signing key, so switching between them works cleanly on any phone.
 

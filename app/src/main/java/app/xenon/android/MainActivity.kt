@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -72,18 +73,47 @@ class MainActivity : ComponentActivity() {
 
             XenonTheme(darkTheme = state.isDarkMode) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    if (!state.isAuthenticated) {
-                        LoginScreen(
-                            isLoading = state.isLoading,
-                            isAuthenticating = state.isAuthenticating,
-                            initialUsername = state.lastUsername,
-                            errorMessage = state.authError,
-                            onClearError = viewModel::clearAuthError,
-                            onContinue = viewModel::signInOrCreate
-                        )
-                    } else {
-                        val activeChatId = state.activeChatId
-                        if (activeChatId == null) {
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = Pair(state.isAuthenticated, state.activeChatId),
+                        transitionSpec = {
+                            val (fromAuth, fromChat) = initialState
+                            val (toAuth, toChat) = targetState
+                            when {
+                                !fromAuth && toAuth -> {
+                                    (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260)) +
+                                        androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(260), initialScale = 0.97f)) togetherWith
+                                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180))
+                                }
+                                fromAuth && toAuth && fromChat == null && toChat != null -> {
+                                    (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(230)) { it / 3 } +
+                                        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200))) togetherWith
+                                        (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(230)) { -it / 6 } +
+                                            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180)))
+                                }
+                                fromAuth && toAuth && fromChat != null && toChat == null -> {
+                                    (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(220)) { -it / 6 } +
+                                        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200))) togetherWith
+                                        (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(220)) { it / 3 } +
+                                            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180)))
+                                }
+                                else -> {
+                                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) togetherWith
+                                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180))
+                                }
+                            }
+                        },
+                        label = "rootNav"
+                    ) { (isAuth, activeChatId) ->
+                        if (!isAuth) {
+                            LoginScreen(
+                                isLoading = state.isLoading,
+                                isAuthenticating = state.isAuthenticating,
+                                initialUsername = state.lastUsername,
+                                errorMessage = state.authError,
+                                onClearError = viewModel::clearAuthError,
+                                onContinue = viewModel::signInOrCreate
+                            )
+                        } else if (activeChatId == null) {
                             MainScreen(
                                 state = state,
                                 onSelectTab = viewModel::selectTab,
@@ -131,6 +161,10 @@ class MainActivity : ComponentActivity() {
                                 onToast = viewModel::showToast
                             )
                         }
+                    }
+
+                    if (state.isAuthenticated) {
+                        val activeChatId = state.activeChatId
 
                         // Share target picker (when sharing text or image into Xenon)
                         state.pendingShare?.let { share ->

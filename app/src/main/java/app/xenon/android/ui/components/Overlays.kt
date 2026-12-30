@@ -345,8 +345,9 @@ fun ProfileSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(18.dp),
         containerColor = c.bgHeader,
-        title = { Text("Profile & Settings", color = c.textPrimary, fontWeight = FontWeight.Bold) },
+        title = { Text("Profile & Settings", color = c.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 18.sp) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -385,16 +386,16 @@ fun ProfileSettingsDialog(
                     }
                 }
 
-                Text("APPEARANCE", color = c.textMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("APPEARANCE", color = c.textMuted, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(true to "Dark Mode", false to "Light Mode").forEach { (dark, label) ->
                         val active = isDarkMode == dark
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(if (active) Color(0x2800A884) else c.bgInput)
-                                .border(1.5.dp, if (active) c.accent else c.border, RoundedCornerShape(8.dp))
+                                .border(1.5.dp, if (active) c.accent else c.border, RoundedCornerShape(10.dp))
                                 .clickable { onSetDarkMode(dark) }
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
@@ -404,7 +405,7 @@ fun ProfileSettingsDialog(
                     }
                 }
 
-                Text("CHAT WALLPAPER", color = c.textMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("CHAT WALLPAPER", color = c.textMuted, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     ChatWallpaper.entries.forEach { wp ->
                         val active = wp == wallpaper
@@ -421,16 +422,16 @@ fun ProfileSettingsDialog(
                 }
                 Text(wallpaper.label, color = c.textMuted, fontSize = 11.sp)
 
-                Text("MESSAGE TEXT SIZE", color = c.textMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("MESSAGE TEXT SIZE", color = c.textMuted, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     FontScale.entries.forEach { fs ->
                         val active = fs == fontScale
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(if (active) Color(0x2800A884) else c.bgInput)
-                                .border(1.5.dp, if (active) c.accent else c.border, RoundedCornerShape(8.dp))
+                                .border(1.5.dp, if (active) c.accent else c.border, RoundedCornerShape(10.dp))
                                 .clickable { onSetFontScale(fs) }
                                 .padding(vertical = 7.dp),
                             contentAlignment = Alignment.Center
@@ -461,6 +462,7 @@ fun ProfileSettingsDialog(
                     onValueChange = { name = it },
                     label = { Text("Display Name", color = c.textMuted) },
                     singleLine = true,
+                    shape = RoundedCornerShape(10.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = c.accent,
                         unfocusedBorderColor = c.border,
@@ -475,6 +477,7 @@ fun ProfileSettingsDialog(
                     label = { Text("About", color = c.textMuted) },
                     placeholder = { Text("Hey there! I am using Xenon.", color = c.textMuted) },
                     maxLines = 3,
+                    shape = RoundedCornerShape(10.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = c.accent,
                         unfocusedBorderColor = c.border,
@@ -1049,6 +1052,7 @@ fun UpdatesDialog(
         onDismissRequest = {
             if (updateState !is UpdateState.Downloading) onDismiss()
         },
+        shape = RoundedCornerShape(18.dp),
         containerColor = c.bgHeader,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
