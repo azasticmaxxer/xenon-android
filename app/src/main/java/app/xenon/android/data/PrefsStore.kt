@@ -46,15 +46,11 @@ class PrefsStore(context: Context) {
             .apply()
     }
 
-    fun savePkceVerifier(verifier: String) {
-        prefs.edit().putString("pkce_verifier", verifier).apply()
+    fun saveLastUsername(username: String) {
+        prefs.edit().putString("last_username", username).apply()
     }
 
-    fun consumePkceVerifier(): String? {
-        val v = prefs.getString("pkce_verifier", null)
-        prefs.edit().remove("pkce_verifier").apply()
-        return v
-    }
+    fun loadLastUsername(): String = prefs.getString("last_username", "") ?: ""
 
     fun loadDarkMode(): Boolean = prefs.getString("theme_mode", "dark") != "light"
 

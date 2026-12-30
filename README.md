@@ -4,12 +4,16 @@
 
 To give every phone the best possible experience without sacrificing features, Xenon ships in **two separate, purpose-tuned release editions** compiled from the same unified codebase:
 
-## Direct APK Downloads (v1.1.0)
+## Direct APK Downloads (v1.2.0)
 
 **Both editions install and run on Android 7.0 through Android 15 (`minSdk 24`, `armeabi-v7a` + `arm64-v8a`)** — including the **Vivo Y91**! The difference is strictly how each build is tuned for memory, image fidelity, caching, and responsiveness:
 
-- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.1.0-Legacy-OldDevices.apk`](https://github.com/azasticmaxxer/xenon-android/raw/main/releases/Xenon-v1.1.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
-- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.1.0-Modern-NewDevices.apk`](https://github.com/azasticmaxxer/xenon-android/raw/main/releases/Xenon-v1.1.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
+- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.2.0-Legacy-OldDevices.apk`](https://github.com/azasticmaxxer/xenon-android/raw/main/releases/Xenon-v1.2.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
+- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.2.0-Modern-NewDevices.apk`](https://github.com/azasticmaxxer/xenon-android/raw/main/releases/Xenon-v1.2.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
+
+### What's New in v1.2.0
+- **Google Sign-In Completely Removed — Username + Password Only:** Enter any username (`3–20` letters, numbers, or `_`) and a password (`6+` chars) to jump straight in. New usernames are created automatically and locked to that password; logging out and trying the same username with a different password is blocked securely by Supabase Auth bcrypt hashing.
+- **No Browser Redirects or `androidx.browser` Dependency:** Even leaner native APK with instant in-app sign-in, show/hide password toggle, and saved last username.
 
 ### What's New in v1.1.0
 - **Swipe-to-Reply & Haptic Feedback** — Swipe right on any bubble to reply instantly with subtle haptics on reply, send, and voice record.
@@ -57,7 +61,7 @@ See the dedicated release descriptions for full details:
 
 ## Core Features (Included in Both Editions)
 
-- **Google Sign-In (Chrome Custom Tabs + PKCE)** — Secure OAuth 2.0 PKCE authentication returning directly to `xenon://login-callback`, with automatic session persistence and silent token refresh. Never hits WebView `disallowed_useragent` blocks.
+- **Username + Password Auth (No Google or Email Required)** — Pick any username and password to jump in. New usernames are created automatically using Supabase Auth (real bcrypt hashing & JWT sessions), and returning usernames strictly reject wrong passwords.
 - **Real-Time Messaging (Supabase Phoenix v1 WebSocket)** — Instant delivery for Global Chat and 1-on-1 direct messages, with live `INSERT`, `UPDATE`, and `DELETE` postgres change streams, online presence (`online_users`), last-seen timestamps, and throttled typing broadcasts (`typing_room`).
 - **Complete Chat Controls** — Replies/quotes, message forwarding with searchable contact picker, copy to clipboard, star/unstar, edit for own text messages (`(edited)`), delete for everyone, pin/unpin chats, mute/unmute, archive/unarchive, block/unblock, and local clear chat.
 - **Interactive Polls** — Create multi-option polls (`[POLL]{q, opts}`) with animated percentage bars, vote totals, and toggleable single-choice voting synchronized in real time via `reactions`.
@@ -73,7 +77,7 @@ See the dedicated release descriptions for full details:
 - **Language & UI:** Kotlin 1.9.24, Jetpack Compose, Material 3, Compose BOM `2024.09.00`
 - **Networking & Realtime:** OkHttp 4.12.0 (REST + Phoenix v1 WebSocket + streaming `RequestBody` uploads)
 - **Media Loading:** Coil 2.7.0 (`coil-compose` + `coil-gif` with `ImageDecoder` on API 28+ and `GifDecoder` fallback on API 24–27)
-- **Authentication:** AndroidX Browser 1.8.0 (Chrome Custom Tabs) + PKCE SHA-256
+- **Authentication:** Native Supabase GoTrue password grant & auto-signup (zero browser redirects)
 - **Build & Shrinking:** Gradle 8.8, AGP 8.5.2, R8 code minification, resource shrinking, `coreLibraryDesugaring` for `java.time` on Android 7.0–7.1
 
 ### Project Structure
@@ -81,20 +85,20 @@ See the dedicated release descriptions for full details:
 ```text
 app/src/main/java/app/xenon/android/
 ├── XenonApp.kt                 # Edition-aware Coil ImageLoader configuration
-├── MainActivity.kt             # Edge-to-edge host, deep link handler, modals
+├── MainActivity.kt             # Edge-to-edge host, share target, modals
 ├── XenonViewModel.kt           # Unified state, auth, messaging, uploads, realtime
 ├── data/
 │   ├── Models.kt               # Domain models matching Supabase schema
-│   ├── PrefsStore.kt           # Session, PKCE verifier, theme, and chat prefs
+│   ├── PrefsStore.kt           # Session, last username, theme, and chat prefs
 │   ├── SupabaseClient.kt       # Auth, PostgREST, streaming Storage, GIPHY client
 │   └── SupabaseRealtime.kt     # Phoenix v1 WebSocket with exponential backoff
 └── ui/
     ├── theme/XenonTheme.kt     # Dark & Light Xenon color palettes
     ├── components/
-    │   ├── CommonComponents.kt # Avatars, Google mark, linkified text, polls, voice player
+    │   ├── CommonComponents.kt # Avatars, formatted/linkified text, polls, voice player
     │   └── Overlays.kt         # Action sheets, dialogs, status & media viewers, call UI
     └── screens/
-        ├── LoginScreen.kt      # Splash & Google OAuth entry screen
+        ├── LoginScreen.kt      # Splash & Username + Password login screen
         ├── MainScreen.kt       # Chats, Status, Starred, Archived tabs
         └── ChatScreen.kt       # Message feed, wallpaper cache, composer, pickers
 ```
@@ -109,7 +113,7 @@ app/src/main/java/app/xenon/android/
    SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key_here
    GIPHY_API_KEY=your_giphy_api_key_here
    ```
-2. Add `xenon://login-callback` under **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**.
+2. In **Supabase Dashboard → Authentication → Sign In / Providers → Email**, make sure **Enable Email provider** is ON and **Confirm email** is turned **OFF** so new usernames log in instantly.
 3. Build either or both R8-shrunk release APKs:
    ```bash
    gradle assembleLegacyRelease assembleModernRelease

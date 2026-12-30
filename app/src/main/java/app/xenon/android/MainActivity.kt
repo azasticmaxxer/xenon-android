@@ -74,8 +74,11 @@ class MainActivity : ComponentActivity() {
                     if (!state.isAuthenticated) {
                         LoginScreen(
                             isLoading = state.isLoading,
+                            isAuthenticating = state.isAuthenticating,
+                            initialUsername = state.lastUsername,
                             errorMessage = state.authError,
-                            onGoogleSignIn = { viewModel.startGoogleSignIn(context) }
+                            onClearError = viewModel::clearAuthError,
+                            onContinue = viewModel::signInOrCreate
                         )
                     } else {
                         val activeChatId = state.activeChatId
@@ -276,7 +279,6 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
-        intent.data?.let { viewModel.handleOAuthRedirect(it) }
         intent.getStringExtra(NotificationHelper.EXTRA_OPEN_CHAT_ID)?.let { chatId ->
             if (chatId.isNotBlank()) viewModel.openChat(chatId)
         }

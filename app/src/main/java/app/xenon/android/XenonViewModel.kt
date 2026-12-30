@@ -6,7 +6,6 @@ import android.media.AudioManager
 import android.media.ToneGenerator
 import android.net.Uri
 import android.webkit.MimeTypeMap
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.xenon.android.data.*
@@ -27,8 +26,10 @@ data class TypingEntry(val target: String, val timestampMs: Long)
 
 data class XenonUiState(
     val isLoading: Boolean = true,
+    val isAuthenticating: Boolean = false,
     val isAuthenticated: Boolean = false,
     val authError: String? = null,
+    val lastUsername: String = "",
     val isDarkMode: Boolean = true,
     val currentUser: UserProfile? = null,
     val profiles: List<UserProfile> = emptyList(),
@@ -68,7 +69,8 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
             isDarkMode = store.loadDarkMode(),
             wallpaper = store.loadWallpaper(),
             fontScale = store.loadFontScale(),
-            notificationsEnabled = store.loadNotificationsEnabled()
+            notificationsEnabled = store.loadNotificationsEnabled(),
+            lastUsername = store.loadLastUsername()
         )
     )
     val state: StateFlow<XenonUiState> = _state.asStateFlow()
@@ -134,45 +136,29 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
         return current.accessToken
     }
 
-    fun startGoogleSignIn(context: Context) {
+    fun clearAuthError() {
         _state.update { it.copy(authError = null) }
-        val (verifier, challenge) = client.generatePkcePair()
-        store.savePkceVerifier(verifier)
-        val oauthUri = client.buildGoogleOAuthUrl(challenge)
-        try {
-            val tabs = CustomTabsIntent.Builder().setShowTitle(true).build()
-            tabs.launchUrl(context, oauthUri)
-        } catch (_: Exception) {
-            _state.update { it.copy(authError = "No browser found to complete Google Sign-In.") }
-        }
     }
 
-    fun handleOAuthRedirect(uri: Uri) {
-        if (uri.scheme != "xenon" || uri.host != "login-callback") return
-        val errorDesc = uri.getQueryParameter("error_description") ?: uri.getQueryParameter("error")
-        if (!errorDesc.isNullOrBlank()) {
-            _state.update { it.copy(isLoading = false, authError = errorDesc) }
-            return
-        }
-        val code = uri.getQueryParameter("code")
-        if (code.isNullOrBlank()) {
-            _state.update { it.copy(isLoading = false, authError = "Missing authorization code from Google.") }
-            return
-        }
-        val verifier = store.consumePkceVerifier()
-        if (verifier.isNullOrBlank()) {
-            _state.update { it.copy(isLoading = false, authError = "Sign-in session expired. Please try again.") }
-            return
-        }
-        _state.update { it.copy(isLoading = true, authError = null) }
+    fun signInOrCreate(username: String, password: String) {
+        val clean = username.trim().removePrefix("@").trim()
+        _state.update { it.copy(isAuthenticating = true, authError = null) }
         viewModelScope.launch {
-            val result = client.exchangePkceCode(code, verifier)
+            val result = client.signInOrCreateWithUsername(clean, password)
             result.onSuccess { auth ->
+                store.saveLastUsername(clean)
                 session = auth
                 store.saveSession(auth)
+                _state.update { it.copy(lastUsername = clean, isAuthenticating = false) }
                 bootstrapSignedIn(auth)
             }.onFailure { err ->
-                _state.update { it.copy(isLoading = false, authError = err.message ?: "Sign-in failed") }
+                _state.update {
+                    it.copy(
+                        isAuthenticating = false,
+                        isLoading = false,
+                        authError = err.message ?: "Sign-in failed"
+                    )
+                }
             }
         }
     }
@@ -229,7 +215,11 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
             _state.value = XenonUiState(
                 isLoading = false,
                 isAuthenticated = false,
-                isDarkMode = store.loadDarkMode()
+                isDarkMode = store.loadDarkMode(),
+                wallpaper = store.loadWallpaper(),
+                fontScale = store.loadFontScale(),
+                notificationsEnabled = store.loadNotificationsEnabled(),
+                lastUsername = store.loadLastUsername()
             )
         }
     }

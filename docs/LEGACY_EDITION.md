@@ -1,10 +1,10 @@
 # Xenon Legacy Edition — Built for Old & Budget Android Devices
 
 **Package:** `app.xenon.android`  
-**Version:** `1.1.0-legacy`  
+**Version:** `1.2.0-legacy`  
 **Supported OS:** Android 7.0 Nougat through Android 15 (`minSdk 24`, `targetSdk 35`) — *tuned specifically for Android 7–9 and low-RAM devices*  
 **Architectures:** `armeabi-v7a` (32-bit ARM) and `arm64-v8a` (64-bit ARM)  
-**APK File:** `Xenon-v1.1.0-Legacy-OldDevices.apk`  
+**APK File:** `Xenon-v1.2.0-Legacy-OldDevices.apk`  
 **Web App:** [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/)
 
 ---
@@ -51,7 +51,7 @@ Older phones often experience spotty cellular signal handoffs between 4G, 3G, an
 
 Every single feature from the Xenon web app and Modern Edition is included without compromise:
 
-- **Google Sign-In via Chrome Custom Tabs (PKCE)** — Redirects safely to `xenon://login-callback`, persists sessions locally, and refreshes tokens automatically.
+- **Username + Password Login (No Google Required)** — Pick any username (`3–20` chars) and password (`6+` chars) to log in right away. New usernames are created automatically and password-locked; wrong passwords are always blocked.
 - **Global Chat & Private Direct Messages** — Real-time sync via Supabase (`messages`, `profiles`), live online dots, last-seen timestamps, and `typing...` indicators.
 - **Rich Message Tools** — Replies/quotes, forwarding to Global Chat or any contact, copy, star/unstar, edit own messages, delete for everyone, clickable URLs, double-check ticks, and date separators (`TODAY`, `YESTERDAY`, date).
 - **Chat Management** — Pin/unpin chats, mute/unmute notifications, archive/unarchive chats, block/unblock contacts, local clear chat, global search, `All / Unread / Online` filter pills, and in-chat message search.
@@ -60,16 +60,16 @@ Every single feature from the Xenon web app and Modern Edition is included witho
 - **Status Updates** — Publish text statuses in five Xenon colors or upload photo statuses, with a 6-second fullscreen story viewer.
 - **Profile, Privacy & Themes** — Edit display name, bio, and profile photo; toggle online status visibility; switch between Dark and Light modes; and view the Admin Directory (for admin accounts).
 - **Pulsing Call Overlay** — Encrypted Voice/Video call UI matching the web experience.
-- **New in v1.1.0:** Swipe-to-reply with haptics, double-tap ❤️ quick reactions, pin messages to chat header, tap quoted reply to jump & highlight, rich text formatting (`*bold*`, `_italic_`, `~strike~`, `` `code` ``), voice playback speed (`1x` / `1.5x` / `2x`), 5 custom chat wallpapers, adjustable text size (`Small` / `Normal` / `Large`), per-chat saved drafts, native incoming message notifications, Android Share Target (`ACTION_SEND` text & images), chat transcript export, searchable Starred messages, message info timestamps/reaction count, and live Realtime connection indicator dot.
+- **v1.1.0–v1.2.0 Highlights:** Google Sign-In completely removed (instant native Username + Password auth, zero browser dependency), swipe-to-reply with haptics, double-tap ❤️ quick reactions, pin messages to chat header, tap quoted reply to jump & highlight, rich text formatting (`*bold*`, `_italic_`, `~strike~`, `` `code` ``), voice playback speed (`1x` / `1.5x` / `2x`), 5 custom chat wallpapers, adjustable text size (`Small` / `Normal` / `Large`), per-chat saved drafts, native incoming message notifications, Android Share Target (`ACTION_SEND` text & images), chat transcript export, searchable Starred messages, message info timestamps/reaction count, and live Realtime connection indicator dot.
 
 ---
 
 ## Installation Instructions
 
-1. Download **`Xenon-v1.1.0-Legacy-OldDevices.apk`** on your Android device.
+1. Download **`Xenon-v1.2.0-Legacy-OldDevices.apk`** on your Android device.
 2. Tap the downloaded APK file to open the installer. If prompted, enable **Install unknown apps** for your browser or file manager.
-3. Tap **Install**, then launch **Xenon** and tap **Continue with Google**.
-4. Make sure `xenon://login-callback` is registered in your Supabase project's **Authentication → URL Configuration → Redirect URLs**.
+3. Tap **Install**, launch **Xenon**, pick a **username + password**, and tap **Continue**.
+4. In Supabase Dashboard → **Authentication → Sign In / Providers → Email**, make sure **Confirm email** is turned **OFF** so new usernames log in instantly without email verification.
 
 If you are installing on a **Vivo / Funtouch OS** device and want uninterrupted real-time messages while Xenon is open or recently switched away, check **Settings → Battery → High background power consumption** and allow Xenon if needed.
 

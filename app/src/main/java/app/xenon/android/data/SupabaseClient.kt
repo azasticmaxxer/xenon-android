@@ -3,7 +3,6 @@ package app.xenon.android.data
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.util.Base64
 import app.xenon.android.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,8 +14,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.URLEncoder
-import java.security.MessageDigest
-import java.security.SecureRandom
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
@@ -33,50 +30,95 @@ class SupabaseClient(
 ) {
     val baseUrl: String = BuildConfig.SUPABASE_URL.trimEnd('/')
     val apiKey: String = BuildConfig.SUPABASE_PUBLISHABLE_KEY
-    val redirectUri: String = BuildConfig.OAUTH_REDIRECT_URI
     private val giphyKey: String = BuildConfig.GIPHY_API_KEY
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
+    private val usernameRegex = Regex("^[a-z0-9_]{3,20}$")
 
-    fun generatePkcePair(): Pair<String, String> {
-        val bytes = ByteArray(32)
-        SecureRandom().nextBytes(bytes)
-        val verifier = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
-        val digest = MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII))
-        val challenge = Base64.encodeToString(digest, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
-        return verifier to challenge
-    }
+    suspend fun signInOrCreateWithUsername(rawUsername: String, password: String): Result<AuthSession> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val displayName = rawUsername.trim().removePrefix("@").trim()
+                val cleanUser = displayName.lowercase()
+                require(usernameRegex.matches(cleanUser)) {
+                    "Username must be 3–20 characters (letters, numbers, or _)."
+                }
+                require(password.length >= 6) {
+                    "Password must be at least 6 characters."
+                }
+                val syntheticEmail = "$cleanUser@xenon.app"
 
-    fun buildGoogleOAuthUrl(codeChallenge: String): Uri {
-        val encodedRedirect = URLEncoder.encode(redirectUri, "UTF-8")
-        val encodedChallenge = URLEncoder.encode(codeChallenge, "UTF-8")
-        return Uri.parse(
-            "$baseUrl/auth/v1/authorize?provider=google" +
-                "&redirect_to=$encodedRedirect" +
-                "&code_challenge=$encodedChallenge" +
-                "&code_challenge_method=s256"
-        )
-    }
+                // Step 1: Try signing in first
+                val loginBody = JSONObject()
+                    .put("email", syntheticEmail)
+                    .put("password", password)
+                    .toString()
+                    .toRequestBody(jsonMedia)
+                val loginReq = Request.Builder()
+                    .url("$baseUrl/auth/v1/token?grant_type=password")
+                    .addHeader("apikey", apiKey)
+                    .addHeader("Content-Type", "application/json")
+                    .post(loginBody)
+                    .build()
 
-    suspend fun exchangePkceCode(code: String, verifier: String): Result<AuthSession> = withContext(Dispatchers.IO) {
-        runCatching {
-            val body = JSONObject()
-                .put("auth_code", code)
-                .put("code_verifier", verifier)
-                .toString()
-                .toRequestBody(jsonMedia)
-            val req = Request.Builder()
-                .url("$baseUrl/auth/v1/token?grant_type=pkce")
-                .addHeader("apikey", apiKey)
-                .addHeader("Content-Type", "application/json")
-                .post(body)
-                .build()
-            http.newCall(req).execute().use { resp ->
-                val text = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) error("Sign-in failed (${resp.code}): ${extractError(text)}")
-                parseAuthSession(JSONObject(text))
+                val loginFailureText: String
+                http.newCall(loginReq).execute().use { resp ->
+                    val text = resp.body?.string().orEmpty()
+                    if (resp.isSuccessful) {
+                        return@runCatching parseAuthSession(JSONObject(text))
+                    }
+                    loginFailureText = text
+                    val lower = text.lowercase()
+                    val isCredsError = resp.code == 400 && (
+                        lower.contains("invalid_credentials") ||
+                            lower.contains("invalid login credentials")
+                        )
+                    if (!isCredsError) {
+                        error(extractError(text))
+                    }
+                }
+
+                // Step 2: Could be a brand-new username OR an existing username with a wrong password.
+                // Attempt signup; Supabase rejects duplicates (wrong password) with user_already_exists or empty identities.
+                val meta = JSONObject()
+                    .put("username", cleanUser)
+                    .put("full_name", displayName)
+                val signupBody = JSONObject()
+                    .put("email", syntheticEmail)
+                    .put("password", password)
+                    .put("data", meta)
+                    .toString()
+                    .toRequestBody(jsonMedia)
+                val signupReq = Request.Builder()
+                    .url("$baseUrl/auth/v1/signup")
+                    .addHeader("apikey", apiKey)
+                    .addHeader("Content-Type", "application/json")
+                    .post(signupBody)
+                    .build()
+
+                http.newCall(signupReq).execute().use { resp ->
+                    val text = resp.body?.string().orEmpty()
+                    val lower = text.lowercase()
+                    if (resp.isSuccessful) {
+                        val json = JSONObject(text)
+                        if (json.has("access_token") && !json.isNull("access_token")) {
+                            return@runCatching parseAuthSession(json)
+                        }
+                        // When "Confirm email" is ON, Supabase returns an obfuscated user with empty identities for existing accounts.
+                        val identities = json.optJSONArray("identities")
+                            ?: json.optJSONObject("user")?.optJSONArray("identities")
+                        if (identities != null && identities.length() == 0) {
+                            error("Wrong password for @$cleanUser.")
+                        }
+                        error("Email confirmation is still enabled in Supabase. Turn off 'Confirm email' under Authentication → Sign In / Providers → Email.")
+                    }
+                    if (resp.code == 422 || lower.contains("already_exists") || lower.contains("already registered")) {
+                        error("Wrong password for @$cleanUser.")
+                    }
+                    val errMsg = extractError(text).ifBlank { extractError(loginFailureText) }
+                    error(errMsg)
+                }
             }
         }
-    }
 
     suspend fun refreshSession(refreshToken: String): Result<AuthSession> = withContext(Dispatchers.IO) {
         runCatching {

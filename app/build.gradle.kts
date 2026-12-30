@@ -31,7 +31,6 @@ android {
         buildConfigField("String", "SUPABASE_URL", "\"${prop("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"${prop("SUPABASE_PUBLISHABLE_KEY")}\"")
         buildConfigField("String", "GIPHY_API_KEY", "\"${prop("GIPHY_API_KEY")}\"")
-        buildConfigField("String", "OAUTH_REDIRECT_URI", "\"xenon://login-callback\"")
     }
 
     flavorDimensions += "deviceTier"
@@ -39,8 +38,8 @@ android {
         create("legacy") {
             dimension = "deviceTier"
             minSdk = 24
-            versionCode = 5
-            versionName = "1.1.0-legacy"
+            versionCode = 7
+            versionName = "1.2.0-legacy"
             ndk {
                 abiFilters += listOf("armeabi-v7a", "arm64-v8a")
             }
@@ -59,8 +58,8 @@ android {
         create("modern") {
             dimension = "deviceTier"
             minSdk = 24
-            versionCode = 6
-            versionName = "1.1.0-modern"
+            versionCode = 8
+            versionName = "1.2.0-modern"
             ndk {
                 abiFilters += listOf("armeabi-v7a", "arm64-v8a")
             }
@@ -148,7 +147,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
     implementation("androidx.activity:activity-compose:1.9.2")
-    implementation("androidx.browser:browser:1.8.0")
 
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
