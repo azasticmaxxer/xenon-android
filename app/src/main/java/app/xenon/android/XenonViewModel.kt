@@ -56,13 +56,15 @@ data class XenonUiState(
     val fontScale: FontScale = FontScale.NORMAL,
     val notificationsEnabled: Boolean = true,
     val isRealtimeConnected: Boolean = false,
-    val pendingShare: PendingShare? = null
+    val pendingShare: PendingShare? = null,
+    val updateState: UpdateState = UpdateState.Idle
 )
 
 class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallbacks {
     private val store = PrefsStore(app)
     private val client = SupabaseClient()
     private val realtime = SupabaseRealtime(client.http, client.baseUrl, client.apiKey, this)
+    private val updater = AppUpdater(client.http)
 
     private val _state = MutableStateFlow(
         XenonUiState(
@@ -83,6 +85,7 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
         NotificationHelper.ensureChannel(app)
         restoreSession()
         startTypingSweeper()
+        checkForUpdates(manual = false)
     }
 
     private fun startTypingSweeper() {
@@ -219,8 +222,103 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
                 wallpaper = store.loadWallpaper(),
                 fontScale = store.loadFontScale(),
                 notificationsEnabled = store.loadNotificationsEnabled(),
-                lastUsername = store.loadLastUsername()
+                lastUsername = store.loadLastUsername(),
+                updateState = _state.value.updateState
             )
+        }
+    }
+
+    // In-app updater
+    fun checkForUpdates(manual: Boolean) {
+        val current = _state.value.updateState
+        if (current is UpdateState.Checking || current is UpdateState.Downloading) return
+        if (!manual && (current is UpdateState.ReadyToInstall || current is UpdateState.NeedsInstallPermission)) return
+        _state.update { it.copy(updateState = UpdateState.Checking) }
+        viewModelScope.launch {
+            val result = updater.checkForUpdate(getApplication())
+            result.onSuccess { check ->
+                when (check) {
+                    is UpdateCheckResult.UpdateFound -> {
+                        _state.update { it.copy(updateState = UpdateState.Available(check.info)) }
+                    }
+                    is UpdateCheckResult.AlreadyLatest -> {
+                        _state.update { it.copy(updateState = UpdateState.UpToDate(check.checkedAtLabel)) }
+                        if (manual) showToast("You're on the latest version!")
+                    }
+                }
+            }.onFailure { err ->
+                if (manual) {
+                    _state.update {
+                        it.copy(updateState = UpdateState.Error(err.message ?: "Failed to check for updates."))
+                    }
+                } else {
+                    _state.update { it.copy(updateState = UpdateState.Idle) }
+                }
+            }
+        }
+    }
+
+    fun downloadAndInstallUpdate(context: Context, info: UpdateInfo) {
+        val current = _state.value.updateState
+        if (current is UpdateState.Downloading) return
+        _state.update {
+            it.copy(updateState = UpdateState.Downloading(info, null, 0L, info.sizeBytes))
+        }
+        viewModelScope.launch {
+            val result = updater.downloadUpdate(context, info) { progress, downloaded, total ->
+                _state.update {
+                    it.copy(updateState = UpdateState.Downloading(info, progress, downloaded, total))
+                }
+            }
+            result.onSuccess { apkFile ->
+                when (updater.launchInstaller(context, apkFile)) {
+                    InstallLaunchResult.LAUNCHED -> {
+                        _state.update { it.copy(updateState = UpdateState.ReadyToInstall(info, apkFile)) }
+                    }
+                    InstallLaunchResult.NEEDS_PERMISSION -> {
+                        _state.update { it.copy(updateState = UpdateState.NeedsInstallPermission(info, apkFile)) }
+                        showToast("Allow 'Install unknown apps' for Xenon, then tap Install")
+                    }
+                    InstallLaunchResult.FAILED -> {
+                        _state.update {
+                            it.copy(updateState = UpdateState.Error("Couldn't open the Android installer.", info))
+                        }
+                    }
+                }
+            }.onFailure { err ->
+                _state.update {
+                    it.copy(updateState = UpdateState.Error(err.message ?: "Update download failed.", info))
+                }
+            }
+        }
+    }
+
+    fun installReadyUpdate(context: Context) {
+        val (info, file) = when (val s = _state.value.updateState) {
+            is UpdateState.ReadyToInstall -> s.info to s.file
+            is UpdateState.NeedsInstallPermission -> s.info to s.file
+            else -> return
+        }
+        when (updater.launchInstaller(context, file)) {
+            InstallLaunchResult.LAUNCHED -> {
+                _state.update { it.copy(updateState = UpdateState.ReadyToInstall(info, file)) }
+            }
+            InstallLaunchResult.NEEDS_PERMISSION -> {
+                _state.update { it.copy(updateState = UpdateState.NeedsInstallPermission(info, file)) }
+                showToast("Enable 'Allow from this source' and return to Xenon")
+            }
+            InstallLaunchResult.FAILED -> {
+                _state.update {
+                    it.copy(updateState = UpdateState.Error("Installer file missing. Please download again.", info))
+                }
+            }
+        }
+    }
+
+    fun refreshInstallPermissionState(context: Context) {
+        val s = _state.value.updateState
+        if (s is UpdateState.NeedsInstallPermission && updater.canInstallPackages(context)) {
+            _state.update { it.copy(updateState = UpdateState.ReadyToInstall(s.info, s.file)) }
         }
     }
 

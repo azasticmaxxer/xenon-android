@@ -1,10 +1,10 @@
 # Xenon Legacy Edition — Built for Old & Budget Android Devices
 
 **Package:** `app.xenon.android`  
-**Version:** `1.2.0-legacy`  
+**Version:** `1.3.0-legacy`  
 **Supported OS:** Android 7.0 Nougat through Android 15 (`minSdk 24`, `targetSdk 35`) — *tuned specifically for Android 7–9 and low-RAM devices*  
 **Architectures:** `armeabi-v7a` (32-bit ARM) and `arm64-v8a` (64-bit ARM)  
-**APK File:** `Xenon-v1.2.0-Legacy-OldDevices.apk`  
+**APK File:** `Xenon-v1.3.0-Legacy-OldDevices.apk`  
 **Web App:** [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/)
 
 ---
@@ -60,16 +60,16 @@ Every single feature from the Xenon web app and Modern Edition is included witho
 - **Status Updates** — Publish text statuses in five Xenon colors or upload photo statuses, with a 6-second fullscreen story viewer.
 - **Profile, Privacy & Themes** — Edit display name, bio, and profile photo; toggle online status visibility; switch between Dark and Light modes; and view the Admin Directory (for admin accounts).
 - **Pulsing Call Overlay** — Encrypted Voice/Video call UI matching the web experience.
-- **v1.1.0–v1.2.0 Highlights:** Google Sign-In completely removed (instant native Username + Password auth, zero browser dependency), swipe-to-reply with haptics, double-tap ❤️ quick reactions, pin messages to chat header, tap quoted reply to jump & highlight, rich text formatting (`*bold*`, `_italic_`, `~strike~`, `` `code` ``), voice playback speed (`1x` / `1.5x` / `2x`), 5 custom chat wallpapers, adjustable text size (`Small` / `Normal` / `Large`), per-chat saved drafts, native incoming message notifications, Android Share Target (`ACTION_SEND` text & images), chat transcript export, searchable Starred messages, message info timestamps/reaction count, and live Realtime connection indicator dot.
+- **v1.1.0–v1.3.0 Highlights:** Built-in **In-App Updater** (`Profile & Settings → App Updates`) with live progress bar, edition filtering, and native APK installer; Google Sign-In completely removed (instant native Username + Password auth, zero browser dependency); swipe-to-reply with haptics; double-tap ❤️ quick reactions; pin messages to chat header; tap quoted reply to jump & highlight; rich text formatting (`*bold*`, `_italic_`, `~strike~`, `` `code` ``); voice playback speed (`1x` / `1.5x` / `2x`); 5 custom chat wallpapers; adjustable text size (`Small` / `Normal` / `Large`); per-chat saved drafts; native incoming message notifications; Android Share Target (`ACTION_SEND` text & images); chat transcript export; searchable Starred messages; message info timestamps/reaction count; and live Realtime connection indicator dot.
 
 ---
 
 ## Installation Instructions
 
-1. Download **`Xenon-v1.2.0-Legacy-OldDevices.apk`** on your Android device.
+1. Download **`Xenon-v1.3.0-Legacy-OldDevices.apk`** on your Android device.
 2. Tap the downloaded APK file to open the installer. If prompted, enable **Install unknown apps** for your browser or file manager.
 3. Tap **Install**, launch **Xenon**, pick a **username + password**, and tap **Continue**.
-4. In Supabase Dashboard → **Authentication → Sign In / Providers → Email**, make sure **Confirm email** is turned **OFF** so new usernames log in instantly without email verification.
+4. **Future updates:** Open **Profile & Settings → App Updates** inside Xenon whenever a dot appears on your avatar to download and install bug fixes directly—no need to visit GitHub again!
 
 If you are installing on a **Vivo / Funtouch OS** device and want uninterrupted real-time messages while Xenon is open or recently switched away, check **Settings → Battery → High background power consumption** and allow Xenon if needed.
 
@@ -77,12 +77,12 @@ If you are installing on a **Vivo / Funtouch OS** device and want uninterrupted 
 
 ## Who Should Choose Legacy vs. Modern?
 
-Pick **Legacy Edition** if your phone runs **Android 7, 8, or 9**, uses a **32-bit ARM OS**, has **2–3 GB of RAM**, has limited **16–32 GB storage**, or you notice lag in heavier modern messaging apps. If you have a newer 64-bit phone on **Android 10 or above** with 4 GB+ RAM, install **Xenon Modern Edition** for sharper image fidelity, larger media caches, and pure `arm64-v8a` optimization.
+Pick **Legacy Edition** if your phone runs **Android 7, 8, or 9**, uses a **32-bit ARM OS**, has **2–3 GB of RAM**, has limited **16–32 GB storage**, or you notice lag in heavier modern messaging apps. If you have a newer 64-bit phone on **Android 10 or above** with 4 GB+ RAM, install **Xenon Modern Edition** for sharper image fidelity and larger media caches.
 
 ---
 
 ## Use Xenon on the Web & Stay Tuned for Updates
 
-Want to message from your laptop or desktop too? Open the **Xenon Web App** at [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/) — your Google account, messages, polls, statuses, and media stay synced in real time with Android.
+Want to message from your laptop or desktop too? Open the **Xenon Web App** at [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/) — your messages, profiles, polls, statuses, and media stay synced in real time with Android.
 
-**Updates will keep rolling out regularly** with fixes, further speed optimizations for older phones, and new features. Keep an eye on the [Releases page](https://github.com/azasticmaxxer/xenon-android/releases) (or click **Watch** on the repository) so you always have the latest build!
+**Updates will keep rolling out regularly** with fixes, further speed optimizations for older phones, and new features. Starting with `v1.3.0`, grab them straight inside **Xenon → Profile & Settings → App Updates** (or on the [Releases page](https://github.com/azasticmaxxer/xenon-android/releases)).

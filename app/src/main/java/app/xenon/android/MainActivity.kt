@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
             var forwardingMsg by remember { mutableStateOf<MessageItem?>(null) }
             var showPollDialog by remember { mutableStateOf(false) }
             var showSettingsDialog by remember { mutableStateOf(false) }
+            var showUpdatesDialog by remember { mutableStateOf(false) }
             var showAdminDialog by remember { mutableStateOf(false) }
             var showInfoSheet by remember { mutableStateOf(false) }
             var showCreateStatusDialog by remember { mutableStateOf(false) }
@@ -194,14 +195,32 @@ class MainActivity : ComponentActivity() {
                                 fontScale = state.fontScale,
                                 notificationsEnabled = state.notificationsEnabled,
                                 isRealtimeConnected = state.isRealtimeConnected,
+                                updateState = state.updateState,
                                 onSetDarkMode = viewModel::setDarkMode,
                                 onSetWallpaper = viewModel::setWallpaper,
                                 onSetFontScale = viewModel::setFontScale,
                                 onSetNotifications = viewModel::setNotificationsEnabled,
+                                onOpenUpdates = {
+                                    showSettingsDialog = false
+                                    showUpdatesDialog = true
+                                    if (!state.updateState.hasActionableUpdate) {
+                                        viewModel.checkForUpdates(manual = true)
+                                    }
+                                },
                                 onSave = viewModel::updateProfileInfo,
                                 onPickPhoto = { uri -> viewModel.updateProfilePhoto(context, uri) },
                                 onLogout = viewModel::signOut,
                                 onDismiss = { showSettingsDialog = false }
+                            )
+                        }
+
+                        if (showUpdatesDialog) {
+                            UpdatesDialog(
+                                updateState = state.updateState,
+                                onCheckAgain = { viewModel.checkForUpdates(manual = true) },
+                                onDownload = { info -> viewModel.downloadAndInstallUpdate(context, info) },
+                                onInstall = { viewModel.installReadyUpdate(context) },
+                                onDismiss = { showUpdatesDialog = false }
                             )
                         }
 
@@ -269,6 +288,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshInstallPermissionState(this)
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -325,10 +325,12 @@ fun ProfileSettingsDialog(
     fontScale: FontScale,
     notificationsEnabled: Boolean,
     isRealtimeConnected: Boolean,
+    updateState: UpdateState,
     onSetDarkMode: (Boolean) -> Unit,
     onSetWallpaper: (ChatWallpaper) -> Unit,
     onSetFontScale: (FontScale) -> Unit,
     onSetNotifications: (Boolean) -> Unit,
+    onOpenUpdates: () -> Unit,
     onSave: (String, String) -> Unit,
     onPickPhoto: (Uri) -> Unit,
     onLogout: () -> Unit,
@@ -481,6 +483,68 @@ fun ProfileSettingsDialog(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                val updateSubtitle = when (updateState) {
+                    is UpdateState.Checking -> "Checking for updates..."
+                    is UpdateState.UpToDate -> "Up to date · checked ${updateState.checkedAtLabel}"
+                    is UpdateState.Available -> "v${updateState.info.versionName} available!"
+                    is UpdateState.Downloading -> "Downloading update..."
+                    is UpdateState.ReadyToInstall -> "Ready to install v${updateState.info.versionName}"
+                    is UpdateState.NeedsInstallPermission -> "Permission needed to install"
+                    is UpdateState.Error -> "Tap to retry update check"
+                    UpdateState.Idle -> "Tap to check for bug fixes & updates"
+                }
+                val updateHighlight = updateState.hasActionableUpdate
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (updateHighlight) Color(0x2200A884) else c.bgInput)
+                        .border(1.dp, if (updateHighlight) c.accent else c.border, RoundedCornerShape(10.dp))
+                        .clickable { onOpenUpdates() }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Icon(
+                            imageVector = Icons.Filled.SystemUpdate,
+                            contentDescription = null,
+                            tint = if (updateHighlight) c.accent else c.textSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = "App Updates",
+                                color = c.textPrimary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = updateSubtitle,
+                                color = if (updateHighlight) c.accent else c.textMuted,
+                                fontSize = 11.sp,
+                                fontWeight = if (updateHighlight) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
+                    }
+                    if (updateHighlight) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(c.accent)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.ChevronRight,
+                            contentDescription = null,
+                            tint = c.textMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
 
                 Text(
                     text = "Xenon v${BuildConfig.VERSION_NAME} · ${BuildConfig.DEVICE_EDITION}",
@@ -969,3 +1033,260 @@ fun CallOverlayDialog(call: ActiveCall, onEnd: () -> Unit) {
         }
     }
 }
+
+@Composable
+fun UpdatesDialog(
+    updateState: UpdateState,
+    onCheckAgain: () -> Unit,
+    onDownload: (UpdateInfo) -> Unit,
+    onInstall: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val c = LocalXenonColors.current
+    val editionLabel = if (BuildConfig.EDITION_KEY == "legacy") "Legacy Edition" else "Modern Edition"
+
+    AlertDialog(
+        onDismissRequest = {
+            if (updateState !is UpdateState.Downloading) onDismiss()
+        },
+        containerColor = c.bgHeader,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0x2400A884)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = c.accent, modifier = Modifier.size(20.dp))
+                }
+                Column {
+                    Text("App Updates", color = c.textPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("v${BuildConfig.VERSION_NAME} · $editionLabel", color = c.textMuted, fontSize = 11.5.sp)
+                }
+            }
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 380.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                when (updateState) {
+                    UpdateState.Idle -> {
+                        Text(
+                            "Check for the latest bug fixes and improvements for $editionLabel directly inside Xenon.",
+                            color = c.textSecondary,
+                            fontSize = 13.5.sp
+                        )
+                    }
+                    UpdateState.Checking -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        ) {
+                            CircularProgressIndicator(color = c.accent, modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                            Text("Checking for updates...", color = c.textPrimary, fontSize = 14.sp)
+                        }
+                    }
+                    is UpdateState.UpToDate -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0x1E00A884))
+                                .border(1.dp, c.accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                .padding(12.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = c.accent, modifier = Modifier.size(22.dp))
+                                Column {
+                                    Text("You're up to date!", color = c.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                    Text("Last checked at ${updateState.checkedAtLabel}", color = c.textMuted, fontSize = 11.5.sp)
+                                }
+                            }
+                        }
+                    }
+                    is UpdateState.Available -> {
+                        UpdateChangelogCard(info = updateState.info)
+                    }
+                    is UpdateState.Downloading -> {
+                        UpdateChangelogCard(info = updateState.info)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val pct = updateState.progress?.let { (it * 100).toInt() }
+                            val downloadedStr = AppUpdater.formatBytes(updateState.downloadedBytes).ifBlank { "0 KB" }
+                            val totalStr = AppUpdater.formatBytes(updateState.totalBytes)
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(
+                                    text = if (pct != null) "Downloading update... $pct%" else "Downloading update...",
+                                    color = c.textPrimary,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = if (totalStr.isNotBlank()) "$downloadedStr / $totalStr" else downloadedStr,
+                                    color = c.textMuted,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                            if (updateState.progress != null) {
+                                LinearProgressIndicator(
+                                    progress = { updateState.progress },
+                                    color = c.accent,
+                                    trackColor = c.bgInput,
+                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                                )
+                            } else {
+                                LinearProgressIndicator(
+                                    color = c.accent,
+                                    trackColor = c.bgInput,
+                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                                )
+                            }
+                        }
+                    }
+                    is UpdateState.ReadyToInstall -> {
+                        UpdateChangelogCard(info = updateState.info)
+                        Text(
+                            "Update downloaded and verified. Tap Install Update to finish.",
+                            color = c.accent,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    is UpdateState.NeedsInstallPermission -> {
+                        UpdateChangelogCard(info = updateState.info)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0x22F59E0B))
+                                .border(1.dp, Color(0x66F59E0B), RoundedCornerShape(10.dp))
+                                .padding(10.dp)
+                        ) {
+                            Text(
+                                "One-time setup: allow \"Install unknown apps\" for Xenon in Settings, then return here and tap Install Update.",
+                                color = c.textPrimary,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                    is UpdateState.Error -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0x22EF4444))
+                                .border(1.dp, c.danger.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                .padding(10.dp)
+                        ) {
+                            Text(updateState.message, color = c.danger, fontSize = 12.5.sp)
+                        }
+                    }
+                }
+
+                Text(
+                    "Updating keeps your login, chats, and settings intact.",
+                    color = c.textMuted,
+                    fontSize = 11.sp
+                )
+            }
+        },
+        confirmButton = {
+            when (updateState) {
+                is UpdateState.Available -> {
+                    Button(
+                        onClick = { onDownload(updateState.info) },
+                        colors = ButtonDefaults.buttonColors(containerColor = c.accent)
+                    ) { Text("Update Now", color = Color.White) }
+                }
+                is UpdateState.ReadyToInstall -> {
+                    Button(
+                        onClick = onInstall,
+                        colors = ButtonDefaults.buttonColors(containerColor = c.accent)
+                    ) { Text("Install Update", color = Color.White) }
+                }
+                is UpdateState.NeedsInstallPermission -> {
+                    Button(
+                        onClick = onInstall,
+                        colors = ButtonDefaults.buttonColors(containerColor = c.accent)
+                    ) { Text("Allow & Install", color = Color.White) }
+                }
+                is UpdateState.Error -> {
+                    if (updateState.retryInfo != null) {
+                        Button(
+                            onClick = { onDownload(updateState.retryInfo) },
+                            colors = ButtonDefaults.buttonColors(containerColor = c.accent)
+                        ) { Text("Retry Download", color = Color.White) }
+                    } else {
+                        Button(
+                            onClick = onCheckAgain,
+                            colors = ButtonDefaults.buttonColors(containerColor = c.accent)
+                        ) { Text("Try Again", color = Color.White) }
+                    }
+                }
+                UpdateState.Checking, is UpdateState.Downloading -> {}
+                UpdateState.Idle, is UpdateState.UpToDate -> {
+                    Button(
+                        onClick = onCheckAgain,
+                        colors = ButtonDefaults.buttonColors(containerColor = c.accent)
+                    ) { Text("Check Again", color = Color.White) }
+                }
+            }
+        },
+        dismissButton = {
+            if (updateState !is UpdateState.Downloading) {
+                TextButton(onClick = onDismiss) {
+                    Text(if (updateState.hasActionableUpdate) "Later" else "Close", color = c.textMuted)
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun UpdateChangelogCard(info: UpdateInfo) {
+    val c = LocalXenonColors.current
+    val metaParts = buildList {
+        if (info.publishedAt.isNotBlank()) add(info.publishedAt)
+        val sz = AppUpdater.formatBytes(info.sizeBytes)
+        if (sz.isNotBlank()) add(sz)
+    }.joinToString(" · ")
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(c.bgInput)
+            .border(1.dp, c.border, RoundedCornerShape(10.dp))
+            .padding(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "New: v${info.versionName}",
+                color = c.accent,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp
+            )
+            if (metaParts.isNotBlank()) {
+                Text(metaParts, color = c.textMuted, fontSize = 11.sp)
+            }
+        }
+        Text(
+            text = info.notes,
+            color = c.textPrimary,
+            fontSize = 12.5.sp,
+            lineHeight = 18.sp
+        )
+    }
+}
+

@@ -178,13 +178,23 @@ fun MainScreen(
                         }
                     }
                     Spacer(Modifier.width(4.dp))
-                    UserAvatar(
-                        avatarUrl = me?.avatarUrl,
-                        size = 34.dp,
-                        modifier = Modifier
-                            .border(1.5.dp, c.border, CircleShape)
-                            .clickable(onClick = onOpenSettings)
-                    )
+                    Box(modifier = Modifier.clickable(onClick = onOpenSettings)) {
+                        UserAvatar(
+                            avatarUrl = me?.avatarUrl,
+                            size = 34.dp,
+                            modifier = Modifier.border(1.5.dp, c.border, CircleShape)
+                        )
+                        if (state.updateState.hasActionableUpdate) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .align(Alignment.TopEnd)
+                                    .clip(CircleShape)
+                                    .background(c.accent)
+                                    .border(1.5.dp, c.bgHeader, CircleShape)
+                            )
+                        }
+                    }
                 }
             }
         },

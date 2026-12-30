@@ -4,12 +4,21 @@
 
 To give every phone the best possible experience without sacrificing features, Xenon ships in **two separate, purpose-tuned release editions** compiled from the same unified codebase:
 
-## Direct APK Downloads (v1.2.0)
+## Direct APK Downloads (v1.3.0)
 
 **Both editions install and run on Android 7.0 through Android 15 (`minSdk 24`, `armeabi-v7a` + `arm64-v8a`)** — including the **Vivo Y91**! The difference is strictly how each build is tuned for memory, image fidelity, caching, and responsiveness:
 
-- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.2.0-Legacy-OldDevices.apk`](https://github.com/azasticmaxxer/xenon-android/raw/main/releases/Xenon-v1.2.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
-- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.2.0-Modern-NewDevices.apk`](https://github.com/azasticmaxxer/xenon-android/raw/main/releases/Xenon-v1.2.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
+- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.3.0-Legacy-OldDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.3.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
+- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.3.0-Modern-NewDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.3.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
+
+> **This is the last manual install you'll need!** Starting with `v1.3.0`, Xenon checks for updates automatically and lets you download and install future bug fixes right inside **Profile & Settings → App Updates**.
+
+### What's New in v1.3.0
+- **Built-In In-App Updater (`Settings → App Updates`):** Check for new bug fixes and updates directly inside Xenon without ever opening GitHub.
+- **Edition-Aware Update Detection:** Legacy builds only offer Legacy updates; Modern builds only offer Modern updates—no accidental switches.
+- **Live Notification Dot:** A subtle accent dot appears on your top-right avatar whenever a newer build is ready to install.
+- **Streaming Download & Verification:** Downloads updates in 16 KB chunks with a live progress bar (`%` + MB), verifies the APK header before installing, and cleans up stale files automatically.
+- **Native In-Place Upgrades:** Opens the Android package installer directly via `FileProvider` (with a one-time **"Install unknown apps"** guide on Android 8.0+). Your login, chats, and settings stay intact.
 
 ### What's New in v1.2.0
 - **Google Sign-In Completely Removed — Username + Password Only:** Enter any username (`3–20` letters, numbers, or `_`) and a password (`6+` chars) to jump straight in. New usernames are created automatically and locked to that password; logging out and trying the same username with a different password is blocked securely by Supabase Auth bcrypt hashing.
@@ -88,6 +97,7 @@ app/src/main/java/app/xenon/android/
 ├── MainActivity.kt             # Edge-to-edge host, share target, modals
 ├── XenonViewModel.kt           # Unified state, auth, messaging, uploads, realtime
 ├── data/
+│   ├── AppUpdater.kt           # Native GitHub Releases self-updater & installer
 │   ├── Models.kt               # Domain models matching Supabase schema
 │   ├── PrefsStore.kt           # Session, last username, theme, and chat prefs
 │   ├── SupabaseClient.kt       # Auth, PostgREST, streaming Storage, GIPHY client

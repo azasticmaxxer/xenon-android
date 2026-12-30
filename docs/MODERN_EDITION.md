@@ -1,10 +1,10 @@
 # Xenon Modern Edition — Built for New & Flagship Android Devices
 
 **Package:** `app.xenon.android`  
-**Version:** `1.2.0-modern`  
+**Version:** `1.3.0-modern`  
 **Supported OS:** Android 7.0 Nougat through Android 15 (`minSdk 24`, `targetSdk 35`) — *tuned specifically for Android 10–15 and high-spec devices*  
 **Architectures:** `armeabi-v7a` (32-bit ARM) and `arm64-v8a` (64-bit ARM)  
-**APK File:** `Xenon-v1.2.0-Modern-NewDevices.apk`  
+**APK File:** `Xenon-v1.3.0-Modern-NewDevices.apk`  
 **Web App:** [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/)
 
 ---
@@ -60,16 +60,16 @@ Both editions share the exact same Jetpack Compose screens, Supabase Realtime pr
 - **Status Updates & Story Viewer** — Create text statuses across all five Xenon background themes or upload high-resolution photo statuses, and view updates with a smooth 6-second progress bar.
 - **Profile, Privacy & Theme Switching** — Update display name, about/bio, and profile photo; toggle online status visibility; switch instantly between Dark Mode and Light Mode; and access the Admin Directory (for admin accounts).
 - **Pulsing Call Overlay** — Encrypted Voice and Video call UI matching the web app.
-- **v1.1.0–v1.2.0 Highlights:** Google Sign-In completely removed (instant native Username + Password auth, zero browser dependency), swipe-to-reply with haptics, double-tap ❤️ quick reactions, pin messages to chat header, tap quoted reply to jump & highlight, rich text formatting (`*bold*`, `_italic_`, `~strike~`, `` `code` ``), voice playback speed (`1x` / `1.5x` / `2x`), 5 custom chat wallpapers, adjustable text size (`Small` / `Normal` / `Large`), per-chat saved drafts, native incoming message notifications, Android Share Target (`ACTION_SEND` text & images), chat transcript export, searchable Starred messages, message info timestamps/reaction count, and live Realtime connection indicator dot.
+- **v1.1.0–v1.3.0 Highlights:** Built-in **In-App Updater** (`Profile & Settings → App Updates`) with live progress bar, edition filtering, and native APK installer; Google Sign-In completely removed (instant native Username + Password auth, zero browser dependency); swipe-to-reply with haptics; double-tap ❤️ quick reactions; pin messages to chat header; tap quoted reply to jump & highlight; rich text formatting (`*bold*`, `_italic_`, `~strike~`, `` `code` ``); voice playback speed (`1x` / `1.5x` / `2x`); 5 custom chat wallpapers; adjustable text size (`Small` / `Normal` / `Large`); per-chat saved drafts; native incoming message notifications; Android Share Target (`ACTION_SEND` text & images); chat transcript export; searchable Starred messages; message info timestamps/reaction count; and live Realtime connection indicator dot.
 
 ---
 
 ## Installation Instructions
 
-1. Download **`Xenon-v1.2.0-Modern-NewDevices.apk`** on any Android 7.0–15 phone (optimized for Android 10+ / 4 GB+ RAM).
+1. Download **`Xenon-v1.3.0-Modern-NewDevices.apk`** on any Android 7.0–15 phone (optimized for Android 10+ / 4 GB+ RAM).
 2. Open the APK from your notifications or file manager. If prompted, allow **Install unknown apps** for your browser/Downloads app.
 3. Tap **Install**, launch **Xenon**, pick a **username + password**, and tap **Continue**.
-4. In Supabase Dashboard → **Authentication → Sign In / Providers → Email**, make sure **Confirm email** is turned **OFF** so new usernames log in instantly without email verification.
+4. **Future updates:** Open **Profile & Settings → App Updates** inside Xenon whenever a dot appears on your avatar to download and install bug fixes directly—no need to visit GitHub again!
 
 Both `Legacy` and `Modern` APKs share the exact same package name (`app.xenon.android`), universal Android 7.0–15 support, and release signing key, so switching between them works cleanly on any phone.
 
@@ -83,6 +83,6 @@ Both editions now run on **every Android 7.0–15 phone** (`armeabi-v7a` + `arm6
 
 ## Use Xenon on the Web & Stay Tuned for Updates
 
-Want to message from your laptop or desktop too? Open the **Xenon Web App** at [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/) — your Google account, messages, polls, statuses, and media stay synced in real time with Android.
+Want to message from your laptop or desktop too? Open the **Xenon Web App** at [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/) — your messages, profiles, polls, statuses, and media stay synced in real time with Android.
 
-**Updates will keep rolling out regularly** with new features, refinements, and performance upgrades. Keep an eye on the [Releases page](https://github.com/azasticmaxxer/xenon-android/releases) (or click **Watch** on the repository) so you always have the latest build!
+**Updates will keep rolling out regularly** with new features, refinements, and performance upgrades. Starting with `v1.3.0`, grab them straight inside **Xenon → Profile & Settings → App Updates** (or on the [Releases page](https://github.com/azasticmaxxer/xenon-android/releases)).

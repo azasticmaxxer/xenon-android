@@ -31,6 +31,7 @@ android {
         buildConfigField("String", "SUPABASE_URL", "\"${prop("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"${prop("SUPABASE_PUBLISHABLE_KEY")}\"")
         buildConfigField("String", "GIPHY_API_KEY", "\"${prop("GIPHY_API_KEY")}\"")
+        buildConfigField("String", "GITHUB_REPO", "\"azasticmaxxer/xenon-android\"")
     }
 
     flavorDimensions += "deviceTier"
@@ -38,11 +39,12 @@ android {
         create("legacy") {
             dimension = "deviceTier"
             minSdk = 24
-            versionCode = 7
-            versionName = "1.2.0-legacy"
+            versionCode = 9
+            versionName = "1.3.0-legacy"
             ndk {
                 abiFilters += listOf("armeabi-v7a", "arm64-v8a")
             }
+            buildConfigField("String", "EDITION_KEY", "\"legacy\"")
             buildConfigField("boolean", "LOW_MEMORY_MODE", "true")
             buildConfigField("String", "DEVICE_EDITION", "\"Legacy (Tuned for Android 7–9 / Low RAM)\"")
             buildConfigField("int", "IMAGE_MAX_DIM", "1024")
@@ -58,11 +60,12 @@ android {
         create("modern") {
             dimension = "deviceTier"
             minSdk = 24
-            versionCode = 8
-            versionName = "1.2.0-modern"
+            versionCode = 10
+            versionName = "1.3.0-modern"
             ndk {
                 abiFilters += listOf("armeabi-v7a", "arm64-v8a")
             }
+            buildConfigField("String", "EDITION_KEY", "\"modern\"")
             buildConfigField("boolean", "LOW_MEMORY_MODE", "false")
             buildConfigField("String", "DEVICE_EDITION", "\"Modern (Tuned for Android 10+ / High Spec)\"")
             buildConfigField("int", "IMAGE_MAX_DIM", "1600")
