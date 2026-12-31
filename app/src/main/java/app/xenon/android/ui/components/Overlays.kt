@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Forward
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.Reply
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -400,6 +401,14 @@ fun ProfileSettingsDialog(
     user: UserProfile,
     isDarkMode: Boolean,
     wallpaper: ChatWallpaper,
+    customWallpaperPath: String?,
+    wallpaperDim: Float,
+    bubbleTheme: BubbleTheme,
+    uploadQuality: UploadQuality,
+    readReceiptsEnabled: Boolean,
+    onlineStatusEnabled: Boolean,
+    appLockEnabled: Boolean,
+    statusPrivacy: StatusPrivacy,
     fontScale: FontScale,
     notificationsEnabled: Boolean,
     isRealtimeConnected: Boolean,
@@ -407,10 +416,20 @@ fun ProfileSettingsDialog(
     updateState: UpdateState,
     onSetDarkMode: (Boolean) -> Unit,
     onSetWallpaper: (ChatWallpaper) -> Unit,
+    onPickCustomWallpaper: (Uri) -> Unit,
+    onClearCustomWallpaper: () -> Unit,
+    onSetWallpaperDim: (Float) -> Unit,
+    onSetBubbleTheme: (BubbleTheme) -> Unit,
+    onSetUploadQuality: (UploadQuality) -> Unit,
+    onSetReadReceipts: (Boolean) -> Unit,
+    onSetOnlineStatus: (Boolean) -> Unit,
+    onSetAppLockPin: (String?) -> Unit,
+    onSetStatusPrivacy: (StatusPrivacy) -> Unit,
     onSetFontScale: (FontScale) -> Unit,
     onSetNotifications: (Boolean) -> Unit,
     onOpenUpdates: () -> Unit,
     onOpenAccount: () -> Unit,
+    onDeleteAccount: () -> Unit,
     onSave: (String, String) -> Unit,
     onPickPhoto: (Uri) -> Unit,
     onLogout: () -> Unit,
@@ -419,8 +438,13 @@ fun ProfileSettingsDialog(
     val c = LocalXenonColors.current
     var name by remember(user.id) { mutableStateOf(user.realName) }
     var bio by remember(user.id) { mutableStateOf(user.bio) }
+    var showPinDialog by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
     val pfpLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) onPickPhoto(uri)
+    }
+    val customWpLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) onPickCustomWallpaper(uri)
     }
 
     AlertDialog(
@@ -497,8 +521,8 @@ fun ProfileSettingsDialog(
                 }
 
                 Text("CHAT WALLPAPER", color = c.textMuted, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    ChatWallpaper.entries.forEach { wp ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    ChatWallpaper.entries.filter { it != ChatWallpaper.CUSTOM_PHOTO }.forEach { wp ->
                         val active = wp == wallpaper
                         Box(
                             modifier = Modifier
@@ -511,7 +535,70 @@ fun ProfileSettingsDialog(
                         )
                     }
                 }
-                Text(wallpaper.label, color = c.textMuted, fontSize = 11.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { customWpLauncher.launch("image/*") },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Filled.Wallpaper, contentDescription = null, tint = c.accent, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (customWallpaperPath != null) "Change photo" else "Pick photo", color = c.textPrimary, fontSize = 12.sp)
+                    }
+                    if (customWallpaperPath != null) {
+                        TextButton(onClick = onClearCustomWallpaper) {
+                            Text("Reset", color = c.danger, fontSize = 12.sp)
+                        }
+                    }
+                }
+                if (wallpaper == ChatWallpaper.CUSTOM_PHOTO && customWallpaperPath != null) {
+                    Text("Wallpaper dim: ${(wallpaperDim * 100).toInt()}%", color = c.textMuted, fontSize = 11.sp)
+                    Slider(
+                        value = wallpaperDim,
+                        onValueChange = onSetWallpaperDim,
+                        valueRange = 0f..0.85f,
+                        colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent)
+                    )
+                }
+
+                Text("BUBBLE THEME", color = c.textMuted, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    BubbleTheme.entries.forEach { bt ->
+                        val active = bt == bubbleTheme
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(30.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(if (isDarkMode) bt.darkOut else bt.lightOut))
+                                .border(if (active) 2.dp else 1.dp, if (active) c.accent else c.border, RoundedCornerShape(8.dp))
+                                .clickable { onSetBubbleTheme(bt) }
+                        )
+                    }
+                }
+                Text(bubbleTheme.label, color = c.textMuted, fontSize = 11.sp)
+
+                Text("MEDIA UPLOAD QUALITY", color = c.textMuted, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    UploadQuality.entries.forEach { uq ->
+                        val active = uq == uploadQuality
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) Color(0x2800A884) else c.bgInput)
+                                .border(1.5.dp, if (active) c.accent else c.border, RoundedCornerShape(10.dp))
+                                .clickable { onSetUploadQuality(uq) }
+                                .padding(vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(uq.label.substringBefore(" "), color = c.textPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
 
                 Text("MESSAGE TEXT SIZE", color = c.textMuted, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -532,6 +619,7 @@ fun ProfileSettingsDialog(
                     }
                 }
 
+                Text("PRIVACY & SECURITY", color = c.textMuted, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -546,6 +634,78 @@ fun ProfileSettingsDialog(
                         onCheckedChange = onSetNotifications,
                         colors = SwitchDefaults.colors(checkedTrackColor = c.accent)
                     )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Read Receipts (Blue Ticks)", color = c.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                        Text("Show blue double ticks inside chats", color = c.textMuted, fontSize = 11.sp)
+                    }
+                    Switch(
+                        checked = readReceiptsEnabled,
+                        onCheckedChange = onSetReadReceipts,
+                        colors = SwitchDefaults.colors(checkedTrackColor = c.accent)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Show Online Status", color = c.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                        Text("Let others see when you're online", color = c.textMuted, fontSize = 11.sp)
+                    }
+                    Switch(
+                        checked = onlineStatusEnabled,
+                        onCheckedChange = onSetOnlineStatus,
+                        colors = SwitchDefaults.colors(checkedTrackColor = c.accent)
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(c.bgInput)
+                        .clickable { showPinDialog = true }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Lock, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text("App Lock (PIN)", color = c.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                            Text(if (appLockEnabled) "Enabled · Tap to change or turn off" else "Off · Lock Xenon on reopen", color = c.textMuted, fontSize = 11.sp)
+                        }
+                    }
+                    Text(if (appLockEnabled) "ON" else "OFF", color = if (appLockEnabled) c.accent else c.textMuted, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    StatusPrivacy.entries.forEach { sp ->
+                        val active = sp == statusPrivacy
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) Color(0x2800A884) else c.bgInput)
+                                .border(1.5.dp, if (active) c.accent else c.border, RoundedCornerShape(10.dp))
+                                .clickable { onSetStatusPrivacy(sp) }
+                                .padding(vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("Status: ${sp.label}", color = c.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                TextButton(onClick = { showDeleteConfirm = true }) {
+                    Icon(Icons.Filled.DeleteForever, contentDescription = null, tint = c.danger, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Delete account & clear local data", color = c.danger, fontSize = 12.5.sp)
                 }
 
                 OutlinedTextField(
@@ -704,6 +864,60 @@ fun ProfileSettingsDialog(
             TextButton(onClick = onDismiss) { Text("Cancel", color = c.textMuted) }
         }
     )
+
+    if (showPinDialog) {
+        var newPin by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showPinDialog = false },
+            containerColor = c.bgHeader,
+            title = { Text("App Lock PIN", color = c.textPrimary, fontWeight = FontWeight.SemiBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Set a 4–6 digit PIN to lock Xenon when reopened.", color = c.textMuted, fontSize = 12.5.sp)
+                    OutlinedTextField(
+                        value = newPin,
+                        onValueChange = { newPin = it.filter { ch -> ch.isDigit() }.take(6) },
+                        placeholder = { Text("Enter 4–6 digits", color = c.textMuted) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (appLockEnabled) {
+                        TextButton(onClick = { onSetAppLockPin(null); showPinDialog = false }) {
+                            Text("Disable App Lock", color = c.danger)
+                        }
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPinDialog = false }) { Text("Cancel", color = c.textMuted) }
+            },
+            confirmButton = {
+                Button(
+                    enabled = newPin.length >= 4,
+                    onClick = { onSetAppLockPin(newPin); showPinDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = c.accent)
+                ) { Text("Save PIN", color = Color.White) }
+            }
+        )
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            containerColor = c.bgHeader,
+            title = { Text("Delete account?", color = c.danger, fontWeight = FontWeight.SemiBold) },
+            text = { Text("This hides your status/bio, clears your local App Lock PIN, and signs you out of Xenon.", color = c.textSecondary, fontSize = 13.sp) },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel", color = c.textMuted) }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showDeleteConfirm = false; onDismiss(); onDeleteAccount() },
+                    colors = ButtonDefaults.buttonColors(containerColor = c.danger)
+                ) { Text("Delete & Sign Out", color = Color.White) }
+            }
+        )
+    }
 }
 
 @Composable
@@ -1003,10 +1217,17 @@ fun CreateStatusDialog(
 }
 
 @Composable
-fun StatusViewerDialog(profile: UserProfile, onDismiss: () -> Unit) {
+fun StatusViewerDialog(
+    profile: UserProfile,
+    onReply: ((String) -> Unit)? = null,
+    onDismiss: () -> Unit
+) {
     var progress by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(profile.id) {
-        val start = System.currentTimeMillis()
+    var replyText by remember { mutableStateOf("") }
+    var paused by remember { mutableStateOf(false) }
+    LaunchedEffect(profile.id, paused) {
+        if (paused) return@LaunchedEffect
+        val start = System.currentTimeMillis() - (progress * 6000f).toLong()
         while (progress < 1f) {
             progress = ((System.currentTimeMillis() - start) / 6000f).coerceIn(0f, 1f)
             delay(40)
@@ -1030,7 +1251,7 @@ fun StatusViewerDialog(profile: UserProfile, onDismiss: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .background(if (profile.noteSongTitle == "STATUS_IMAGE") Color.Black else bgColor)
-                .clickable(onClick = onDismiss)
+                .clickable { paused = !paused }
         ) {
             if (profile.noteSongTitle == "STATUS_IMAGE" && !profile.noteSongUrl.isNullOrBlank()) {
                 AsyncImage(
@@ -1044,7 +1265,7 @@ fun StatusViewerDialog(profile: UserProfile, onDismiss: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .align(if (profile.noteSongTitle == "STATUS_IMAGE") Alignment.BottomCenter else Alignment.Center)
-                        .padding(horizontal = 28.dp, vertical = 48.dp)
+                        .padding(horizontal = 28.dp, vertical = 88.dp)
                 ) {
                     Text(
                         text = profile.noteText,
@@ -1077,10 +1298,56 @@ fun StatusViewerDialog(profile: UserProfile, onDismiss: () -> Unit) {
                     Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(profile.realName, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Text("@${profile.username}", color = Color.White.copy(alpha = 0.78f), fontSize = 11.5.sp)
+                        Text(if (paused) "Paused · Tap to resume" else "@${profile.username}", color = Color.White.copy(alpha = 0.78f), fontSize = 11.5.sp)
                     }
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
+                    }
+                }
+            }
+            if (onReply != null) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = replyText,
+                        onValueChange = {
+                            replyText = it
+                            if (!paused) paused = true
+                        },
+                        placeholder = { Text("Reply to status...", color = Color.White.copy(alpha = 0.7f), fontSize = 13.5.sp) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(999.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = Color.White.copy(alpha = 0.85f),
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.45f),
+                            focusedContainerColor = Color(0x55000000),
+                            unfocusedContainerColor = Color(0x44000000)
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(
+                        onClick = {
+                            if (replyText.isNotBlank()) {
+                                onReply(replyText.trim())
+                                onDismiss()
+                            }
+                        },
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF21C063))
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send reply", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -1586,6 +1853,69 @@ fun AccountCredentialsDialog(
             }
         }
     )
+}
+
+@Composable
+fun AppLockScreen(
+    onUnlock: (String) -> Boolean
+) {
+    val c = LocalXenonColors.current
+    var pin by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(c.bgApp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(32.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(c.accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.Lock, contentDescription = null, tint = c.accent, modifier = Modifier.size(32.dp))
+            }
+            Text("Xenon Locked", color = c.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("Enter your PIN to continue", color = c.textMuted, fontSize = 13.sp)
+            OutlinedTextField(
+                value = pin,
+                onValueChange = {
+                    pin = it.filter { ch -> ch.isDigit() }.take(6)
+                    wrong = false
+                },
+                placeholder = { Text("PIN", color = c.textMuted) },
+                singleLine = true,
+                isError = wrong,
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                modifier = Modifier.width(200.dp)
+            )
+            if (wrong) {
+                Text("Incorrect PIN. Try again.", color = c.danger, fontSize = 12.sp)
+            }
+            Button(
+                onClick = {
+                    if (!onUnlock(pin)) {
+                        wrong = true
+                        pin = ""
+                    }
+                },
+                enabled = pin.length >= 4,
+                colors = ButtonDefaults.buttonColors(containerColor = c.accent),
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.width(200.dp)
+            ) {
+                Text("Unlock", color = Color.White, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
 }
 
 

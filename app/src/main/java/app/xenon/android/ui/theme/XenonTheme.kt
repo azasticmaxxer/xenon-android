@@ -113,9 +113,15 @@ val LocalXenonColors = staticCompositionLocalOf { DarkXenonPalette }
 @Composable
 fun XenonTheme(
     darkTheme: Boolean,
+    bubbleTheme: app.xenon.android.data.BubbleTheme = app.xenon.android.data.BubbleTheme.WHATSAPP,
     content: @Composable () -> Unit
 ) {
-    val palette = if (darkTheme) DarkXenonPalette else LightXenonPalette
+    val basePalette = if (darkTheme) DarkXenonPalette else LightXenonPalette
+    val palette = basePalette.copy(
+        bubbleOut = Color(if (darkTheme) bubbleTheme.darkOut else bubbleTheme.lightOut),
+        accent = Color(if (darkTheme) bubbleTheme.darkAccent else bubbleTheme.lightAccent),
+        accentHover = Color(if (darkTheme) bubbleTheme.darkAccent else bubbleTheme.lightAccent).copy(alpha = 0.85f)
+    )
     val colorScheme = if (darkTheme) {
         darkColorScheme(
             primary = palette.accent,

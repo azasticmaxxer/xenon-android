@@ -91,12 +91,35 @@ class PrefsStore(context: Context) {
                     if (v.isNotBlank()) pinnedMsgMap[k] = v
                 }
             }
+            val mutedUntilMap = mutableMapOf<String, Long>()
+            val mObj = j.optJSONObject("mutedUntil")
+            if (mObj != null) {
+                val keys = mObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    mutedUntilMap[k] = mObj.optLong(k, 0L)
+                }
+            }
+            val disappearingMap = mutableMapOf<String, Long>()
+            val dObj = j.optJSONObject("disappearingMs")
+            if (dObj != null) {
+                val keys = dObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    disappearingMap[k] = dObj.optLong(k, 0L)
+                }
+            }
             ChatPrefs(
                 starred = strSet("starred"),
                 pinned = strSet("pinned"),
                 muted = strSet("muted"),
+                mutedUntil = mutedUntilMap,
                 archived = strSet("archived"),
                 blocked = strSet("blocked"),
+                reported = strSet("reported"),
+                noSoundChats = strSet("noSoundChats"),
+                noVibrateChats = strSet("noVibrateChats"),
+                disappearingMs = disappearingMap,
                 clearedAt = clearedMap,
                 pinnedMessages = pinnedMsgMap
             )
@@ -111,8 +134,17 @@ class PrefsStore(context: Context) {
             put("starred", JSONArray(chatPrefs.starred.toList()))
             put("pinned", JSONArray(chatPrefs.pinned.toList()))
             put("muted", JSONArray(chatPrefs.muted.toList()))
+            put("mutedUntil", JSONObject().apply {
+                chatPrefs.mutedUntil.forEach { (k, v) -> put(k, v) }
+            })
             put("archived", JSONArray(chatPrefs.archived.toList()))
             put("blocked", JSONArray(chatPrefs.blocked.toList()))
+            put("reported", JSONArray(chatPrefs.reported.toList()))
+            put("noSoundChats", JSONArray(chatPrefs.noSoundChats.toList()))
+            put("noVibrateChats", JSONArray(chatPrefs.noVibrateChats.toList()))
+            put("disappearingMs", JSONObject().apply {
+                chatPrefs.disappearingMs.forEach { (k, v) -> put(k, v) }
+            })
             put("clearedAt", JSONObject().apply {
                 chatPrefs.clearedAt.forEach { (k, v) -> put(k, v) }
             })
@@ -130,6 +162,71 @@ class PrefsStore(context: Context) {
 
     fun saveWallpaper(wallpaper: ChatWallpaper) {
         prefs.edit().putString("chat_wallpaper", wallpaper.name).apply()
+    }
+
+    fun loadCustomWallpaperPath(): String? = prefs.getString("custom_wallpaper_path", null)?.takeIf { it.isNotBlank() }
+
+    fun saveCustomWallpaperPath(path: String?) {
+        if (path.isNullOrBlank()) prefs.edit().remove("custom_wallpaper_path").apply()
+        else prefs.edit().putString("custom_wallpaper_path", path).apply()
+    }
+
+    fun loadWallpaperDim(): Float = prefs.getFloat("wallpaper_dim", 0.35f).coerceIn(0f, 0.85f)
+
+    fun saveWallpaperDim(dim: Float) {
+        prefs.edit().putFloat("wallpaper_dim", dim.coerceIn(0f, 0.85f)).apply()
+    }
+
+    fun loadBubbleTheme(): BubbleTheme {
+        val raw = prefs.getString("bubble_theme", BubbleTheme.WHATSAPP.name)
+        return runCatching { BubbleTheme.valueOf(raw ?: "") }.getOrDefault(BubbleTheme.WHATSAPP)
+    }
+
+    fun saveBubbleTheme(theme: BubbleTheme) {
+        prefs.edit().putString("bubble_theme", theme.name).apply()
+    }
+
+    fun loadUploadQuality(): UploadQuality {
+        val raw = prefs.getString("upload_quality", UploadQuality.STANDARD.name)
+        return runCatching { UploadQuality.valueOf(raw ?: "") }.getOrDefault(UploadQuality.STANDARD)
+    }
+
+    fun saveUploadQuality(quality: UploadQuality) {
+        prefs.edit().putString("upload_quality", quality.name).apply()
+    }
+
+    fun loadReadReceiptsEnabled(): Boolean = prefs.getBoolean("read_receipts_enabled", true)
+
+    fun saveReadReceiptsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("read_receipts_enabled", enabled).apply()
+    }
+
+    fun loadOnlineStatusEnabled(): Boolean = prefs.getBoolean("online_status_enabled", true)
+
+    fun saveOnlineStatusEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("online_status_enabled", enabled).apply()
+    }
+
+    fun loadAppLockPin(): String? = prefs.getString("app_lock_pin", null)?.takeIf { it.length >= 4 }
+
+    fun saveAppLockPin(pin: String?) {
+        if (pin.isNullOrBlank()) prefs.edit().remove("app_lock_pin").apply()
+        else prefs.edit().putString("app_lock_pin", pin).apply()
+    }
+
+    fun loadStatusPrivacy(): StatusPrivacy {
+        val raw = prefs.getString("status_privacy", StatusPrivacy.EVERYONE.name)
+        return runCatching { StatusPrivacy.valueOf(raw ?: "") }.getOrDefault(StatusPrivacy.EVERYONE)
+    }
+
+    fun saveStatusPrivacy(privacy: StatusPrivacy) {
+        prefs.edit().putString("status_privacy", privacy.name).apply()
+    }
+
+    fun loadStatusHiddenFrom(): Set<String> = prefs.getStringSet("status_hidden_from", emptySet())?.toSet() ?: emptySet()
+
+    fun saveStatusHiddenFrom(ids: Set<String>) {
+        prefs.edit().putStringSet("status_hidden_from", ids).apply()
     }
 
     fun loadFontScale(): FontScale {

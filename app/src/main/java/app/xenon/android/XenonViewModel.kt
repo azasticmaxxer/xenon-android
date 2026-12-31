@@ -53,6 +53,16 @@ data class XenonUiState(
     val gifs: List<GiphyItem> = emptyList(),
     val isLoadingGifs: Boolean = false,
     val wallpaper: ChatWallpaper = ChatWallpaper.CLASSIC_DOTS,
+    val customWallpaperPath: String? = null,
+    val wallpaperDim: Float = 0.35f,
+    val bubbleTheme: BubbleTheme = BubbleTheme.WHATSAPP,
+    val uploadQuality: UploadQuality = UploadQuality.STANDARD,
+    val readReceiptsEnabled: Boolean = true,
+    val onlineStatusEnabled: Boolean = true,
+    val appLockPin: String? = null,
+    val isAppLocked: Boolean = false,
+    val statusPrivacy: StatusPrivacy = StatusPrivacy.EVERYONE,
+    val statusHiddenFrom: Set<String> = emptySet(),
     val fontScale: FontScale = FontScale.NORMAL,
     val notificationsEnabled: Boolean = true,
     val isRealtimeConnected: Boolean = false,
@@ -71,6 +81,16 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
         XenonUiState(
             isDarkMode = store.loadDarkMode(),
             wallpaper = store.loadWallpaper(),
+            customWallpaperPath = store.loadCustomWallpaperPath(),
+            wallpaperDim = store.loadWallpaperDim(),
+            bubbleTheme = store.loadBubbleTheme(),
+            uploadQuality = store.loadUploadQuality(),
+            readReceiptsEnabled = store.loadReadReceiptsEnabled(),
+            onlineStatusEnabled = store.loadOnlineStatusEnabled(),
+            appLockPin = store.loadAppLockPin(),
+            isAppLocked = store.loadAppLockPin() != null,
+            statusPrivacy = store.loadStatusPrivacy(),
+            statusHiddenFrom = store.loadStatusHiddenFrom(),
             fontScale = store.loadFontScale(),
             notificationsEnabled = store.loadNotificationsEnabled(),
             lastUsername = store.loadLastUsername()
@@ -476,15 +496,72 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
     }
 
     fun togglePinned(chatId: String) {
-        val added = chatId !in _state.value.chatPrefs.pinned
+        val current = _state.value.chatPrefs.pinned
+        val added = chatId !in current
+        if (added && current.size >= 3) {
+            showToast("You can pin up to 3 chats (WhatsApp limit)")
+            return
+        }
         mutatePrefs { p -> p.copy(pinned = if (added) p.pinned + chatId else p.pinned - chatId) }
         showToast(if (added) "Chat pinned" else "Chat unpinned")
     }
 
     fun toggleMuted(chatId: String) {
-        val added = chatId !in _state.value.chatPrefs.muted
-        mutatePrefs { p -> p.copy(muted = if (added) p.muted + chatId else p.muted - chatId) }
-        showToast(if (added) "Notifications muted" else "Notifications unmuted")
+        val isCurrentlyMuted = _state.value.chatPrefs.isChatMuted(chatId)
+        if (isCurrentlyMuted) {
+            mutatePrefs { p ->
+                p.copy(
+                    muted = p.muted - chatId,
+                    mutedUntil = p.mutedUntil - chatId
+                )
+            }
+            showToast("Notifications unmuted")
+        } else {
+            setMuteDuration(chatId, MuteDuration.ALWAYS)
+        }
+    }
+
+    fun setMuteDuration(chatId: String, duration: MuteDuration) {
+        val until = if (duration == MuteDuration.ALWAYS) Long.MAX_VALUE
+        else System.currentTimeMillis() + duration.durationMs
+        mutatePrefs { p ->
+            p.copy(
+                muted = p.muted + chatId,
+                mutedUntil = p.mutedUntil + (chatId to until)
+            )
+        }
+        showToast("Muted for ${duration.label}")
+    }
+
+    fun setDisappearingTimer(chatId: String, timer: DisappearingTimer) {
+        mutatePrefs { p ->
+            val updated = if (timer == DisappearingTimer.OFF) p.disappearingMs - chatId
+            else p.disappearingMs + (chatId to timer.durationMs)
+            p.copy(disappearingMs = updated)
+        }
+        showToast(if (timer == DisappearingTimer.OFF) "Disappearing messages turned off" else "Disappearing messages: ${timer.label}")
+    }
+
+    fun toggleChatSound(chatId: String) {
+        val turnOff = chatId !in _state.value.chatPrefs.noSoundChats
+        mutatePrefs { p -> p.copy(noSoundChats = if (turnOff) p.noSoundChats + chatId else p.noSoundChats - chatId) }
+        showToast(if (turnOff) "Chat sound muted" else "Chat sound enabled")
+    }
+
+    fun toggleChatVibrate(chatId: String) {
+        val turnOff = chatId !in _state.value.chatPrefs.noVibrateChats
+        mutatePrefs { p -> p.copy(noVibrateChats = if (turnOff) p.noVibrateChats + chatId else p.noVibrateChats - chatId) }
+        showToast(if (turnOff) "Vibration off for this chat" else "Vibration on for this chat")
+    }
+
+    fun reportUser(chatId: String) {
+        mutatePrefs { p ->
+            p.copy(
+                reported = p.reported + chatId,
+                blocked = p.blocked + chatId
+            )
+        }
+        showToast("User reported & blocked")
     }
 
     fun toggleArchived(chatId: String) {
@@ -658,11 +735,19 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
         }
     }
 
-    fun uploadAndSendUri(context: Context, uri: Uri, kind: String, displayNameOverride: String? = null) {
+    fun uploadAndSendUri(
+        context: Context,
+        uri: Uri,
+        kind: String,
+        displayNameOverride: String? = null,
+        caption: String? = null,
+        rotationDegrees: Int = 0
+    ) {
         val me = _state.value.currentUser ?: return
         val target = _state.value.activeChatId ?: return
         val replyId = _state.value.replyToMessage?.id
         val appCtx = context.applicationContext
+        val qualityPref = _state.value.uploadQuality
         _state.update { it.copy(isUploading = true, replyToMessage = null) }
         viewModelScope.launch {
             var tempFile: java.io.File? = null
@@ -689,14 +774,39 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
                     client.copyUriToTempFile(appCtx.cacheDir, cr, uri, rawExt)
                 }
 
+                val targetMaxDim = when (qualityPref) {
+                    UploadQuality.DATA_SAVER -> minOf(BuildConfig.IMAGE_MAX_DIM, qualityPref.maxDim)
+                    UploadQuality.STANDARD -> BuildConfig.IMAGE_MAX_DIM
+                    UploadQuality.HD -> maxOf(BuildConfig.IMAGE_MAX_DIM, qualityPref.maxDim)
+                }
+                val targetQuality = when (qualityPref) {
+                    UploadQuality.DATA_SAVER -> qualityPref.quality
+                    UploadQuality.STANDARD -> BuildConfig.IMAGE_QUALITY
+                    UploadQuality.HD -> qualityPref.quality
+                }
+
                 val compressed = if (isImage) {
                     withContext(Dispatchers.IO) {
-                        client.compressImageFile(
+                        val rawBytes = client.compressImageFile(
                             file = tempFile!!,
-                            maxDim = BuildConfig.IMAGE_MAX_DIM,
-                            quality = BuildConfig.IMAGE_QUALITY,
+                            maxDim = targetMaxDim,
+                            quality = targetQuality,
                             preferRgb565 = BuildConfig.LOW_MEMORY_MODE
                         )
+                        if (rawBytes != null && (rotationDegrees % 360 != 0)) {
+                            runCatching {
+                                val bmp = android.graphics.BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size)
+                                val m = android.graphics.Matrix().apply { postRotate(rotationDegrees.toFloat()) }
+                                val rotated = android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+                                val baos = java.io.ByteArrayOutputStream()
+                                rotated.compress(android.graphics.Bitmap.CompressFormat.JPEG, targetQuality, baos)
+                                if (rotated !== bmp) bmp.recycle()
+                                rotated.recycle()
+                                baos.toByteArray()
+                            }.getOrDefault(rawBytes)
+                        } else {
+                            rawBytes
+                        }
                     }
                 } else null
 
@@ -722,9 +832,10 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
                 }
                 val publicUrl = uploadRes.getOrThrow()
 
-                val label = when (kind) {
-                    "document" -> displayNameOverride ?: "Document.$finalExt"
-                    "voice" -> "Voice message"
+                val label = when {
+                    !caption.isNullOrBlank() -> caption.trim()
+                    kind == "document" -> displayNameOverride ?: "Document.$finalExt"
+                    kind == "voice" -> "Voice message"
                     else -> "Sent $kind"
                 }
                 playTone(isIncoming = false)
@@ -1125,6 +1236,141 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
         showToast("Wallpaper: ${wallpaper.label}")
     }
 
+    fun setCustomWallpaper(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val appCtx = context.applicationContext
+                val savedPath = withContext(Dispatchers.IO) {
+                    val dir = java.io.File(appCtx.filesDir, "wallpapers").apply { mkdirs() }
+                    val outFile = java.io.File(dir, "custom_chat_bg.jpg")
+                    appCtx.contentResolver.openInputStream(uri)?.use { input ->
+                        outFile.outputStream().use { output -> input.copyTo(output) }
+                    } ?: error("Could not read image")
+                    outFile.absolutePath
+                }
+                store.saveCustomWallpaperPath(savedPath)
+                store.saveWallpaper(ChatWallpaper.CUSTOM_PHOTO)
+                _state.update { it.copy(customWallpaperPath = savedPath, wallpaper = ChatWallpaper.CUSTOM_PHOTO) }
+                showToast("Custom chat wallpaper applied")
+            } catch (e: Exception) {
+                showToast(e.message ?: "Failed to set wallpaper")
+            }
+        }
+    }
+
+    fun clearCustomWallpaper() {
+        runCatching { _state.value.customWallpaperPath?.let { java.io.File(it).delete() } }
+        store.saveCustomWallpaperPath(null)
+        store.saveWallpaper(ChatWallpaper.CLASSIC_DOTS)
+        _state.update { it.copy(customWallpaperPath = null, wallpaper = ChatWallpaper.CLASSIC_DOTS) }
+        showToast("Reset to Classic Doodle")
+    }
+
+    fun setWallpaperDim(dim: Float) {
+        val clamped = dim.coerceIn(0f, 0.85f)
+        store.saveWallpaperDim(clamped)
+        _state.update { it.copy(wallpaperDim = clamped) }
+    }
+
+    fun setBubbleTheme(theme: BubbleTheme) {
+        store.saveBubbleTheme(theme)
+        _state.update { it.copy(bubbleTheme = theme) }
+    }
+
+    fun setUploadQuality(quality: UploadQuality) {
+        store.saveUploadQuality(quality)
+        _state.update { it.copy(uploadQuality = quality) }
+        showToast("Upload quality: ${quality.label}")
+    }
+
+    fun setReadReceiptsEnabled(enabled: Boolean) {
+        store.saveReadReceiptsEnabled(enabled)
+        _state.update { it.copy(readReceiptsEnabled = enabled) }
+    }
+
+    fun setOnlineStatusEnabled(enabled: Boolean) {
+        store.saveOnlineStatusEnabled(enabled)
+        _state.update { it.copy(onlineStatusEnabled = enabled) }
+        val me = _state.value.currentUser ?: return
+        if (me.hideStatus == enabled) {
+            toggleHideStatus()
+        }
+    }
+
+    fun setAppLockPin(pin: String?) {
+        val clean = pin?.filter { it.isDigit() }?.take(6)?.takeIf { it.length >= 4 }
+        store.saveAppLockPin(clean)
+        _state.update { it.copy(appLockPin = clean, isAppLocked = false) }
+        showToast(if (clean != null) "App Lock PIN enabled" else "App Lock disabled")
+    }
+
+    fun lockAppIfEnabled() {
+        if (_state.value.appLockPin != null && _state.value.isAuthenticated) {
+            _state.update { it.copy(isAppLocked = true) }
+        }
+    }
+
+    fun unlockApp(pin: String): Boolean {
+        val expected = _state.value.appLockPin
+        if (expected == null || pin == expected) {
+            _state.update { it.copy(isAppLocked = false) }
+            return true
+        }
+        return false
+    }
+
+    fun setStatusPrivacy(privacy: StatusPrivacy) {
+        store.saveStatusPrivacy(privacy)
+        _state.update { it.copy(statusPrivacy = privacy) }
+    }
+
+    fun toggleStatusHiddenFrom(userId: String) {
+        val cur = _state.value.statusHiddenFrom
+        val next = if (userId in cur) cur - userId else cur + userId
+        store.saveStatusHiddenFrom(next)
+        _state.update { it.copy(statusHiddenFrom = next) }
+    }
+
+    fun replyToStatus(profile: UserProfile, replyText: String) {
+        val me = _state.value.currentUser ?: return
+        val clean = replyText.trim()
+        if (clean.isBlank() || profile.id == me.id) return
+        val preview = profile.noteText?.take(48) ?: "Story"
+        val body = "Replied to status \"$preview\":\n$clean"
+        viewModelScope.launch {
+            val token = ensureFreshToken() ?: return@launch
+            client.insertMessage(
+                token = token,
+                senderId = me.id,
+                receiverId = profile.id,
+                content = body,
+                replyToId = null,
+                mediaUrl = null,
+                mediaType = null
+            ).onSuccess { inserted ->
+                if (inserted != null) addOrIgnoreMessage(inserted)
+                showToast("Sent reply to ${profile.realName}")
+            }.onFailure { err ->
+                showToast(err.message ?: "Failed to reply")
+            }
+        }
+    }
+
+    fun deleteAccountAndSignOut() {
+        val me = _state.value.currentUser ?: return
+        viewModelScope.launch {
+            runCatching {
+                val token = ensureFreshToken()
+                if (token != null) {
+                    client.updateProfile(token, me.id, JSONObject().put("bio", "[Deleted account]").put("hide_status", true))
+                }
+            }
+            store.saveAppLockPin(null)
+            signOut()
+            showToast("Signed out and local account data cleared")
+        }
+    }
+
     fun setFontScale(scale: FontScale) {
         store.saveFontScale(scale)
         _state.update { it.copy(fontScale = scale) }
@@ -1173,7 +1419,7 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
         }
     }
 
-    fun exportChatTranscript(context: Context, chatId: String) {
+    fun exportChatTranscript(context: Context, chatId: String, asJson: Boolean = false) {
         val s = _state.value
         val meId = s.currentUser?.id
         val isGlobal = chatId == "global"
@@ -1186,23 +1432,43 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
             )
         }
         val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
-        val sb = StringBuilder("Xenon Chat Export — $title\n")
-        sb.append("Exported: ${sdf.format(Date())}\n")
-        sb.append("Messages: ${msgs.size}\n\n")
-        msgs.forEach { m ->
-            val who = if (m.senderId == meId) "You" else (m.senderProfile?.realName ?: "User")
-            val body = m.parsePoll()?.let { "[Poll] ${it.question}: ${it.options.joinToString(" | ")}" } ?: m.content
-            sb.append("[${sdf.format(Date(m.createdAtMs))}] $who: $body\n")
+        val payload = if (asJson) {
+            val arr = org.json.JSONArray()
+            msgs.forEach { m ->
+                arr.put(JSONObject().apply {
+                    put("id", m.id)
+                    put("sender", if (m.senderId == meId) "You" else (m.senderProfile?.realName ?: "User"))
+                    put("timestamp", m.createdAt)
+                    put("content", m.content)
+                    if (!m.mediaUrl.isNullOrBlank()) put("media_url", m.mediaUrl)
+                })
+            }
+            JSONObject().apply {
+                put("chat", title)
+                put("exported_at", sdf.format(Date()))
+                put("count", msgs.size)
+                put("messages", arr)
+            }.toString(2)
+        } else {
+            val sb = StringBuilder("Xenon Chat Export — $title\n")
+            sb.append("Exported: ${sdf.format(Date())}\n")
+            sb.append("Messages: ${msgs.size}\n\n")
+            msgs.forEach { m ->
+                val who = if (m.senderId == meId) "You" else (m.senderProfile?.realName ?: "User")
+                val body = m.parsePoll()?.let { "[Poll] ${it.question}: ${it.options.joinToString(" | ")}" } ?: m.content
+                sb.append("[${sdf.format(Date(m.createdAtMs))}] $who: $body\n")
+            }
+            sb.toString()
         }
         val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-            type = "text/plain"
+            type = if (asJson) "application/json" else "text/plain"
             putExtra(android.content.Intent.EXTRA_SUBJECT, "Xenon Chat — $title")
-            putExtra(android.content.Intent.EXTRA_TEXT, sb.toString())
+            putExtra(android.content.Intent.EXTRA_TEXT, payload)
             addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching {
             context.startActivity(
-                android.content.Intent.createChooser(intent, "Export chat").apply {
+                android.content.Intent.createChooser(intent, if (asJson) "Export chat (JSON)" else "Export chat").apply {
                     addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             )
@@ -1237,8 +1503,10 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
             val chatKey = if (msg.receiverId == null) "global" else msg.senderId
             if (msg.receiverId == null || msg.receiverId == meId) {
                 if (msg.senderId !in beforeState.chatPrefs.blocked) {
-                    val isMuted = chatKey in beforeState.chatPrefs.muted
-                    if (!isMuted) playTone(isIncoming = true)
+                    val isMuted = beforeState.chatPrefs.isChatMuted(chatKey)
+                    val playSound = chatKey !in beforeState.chatPrefs.noSoundChats
+                    val vibrate = chatKey !in beforeState.chatPrefs.noVibrateChats
+                    if (!isMuted && playSound) playTone(isIncoming = true)
                     if (beforeState.activeChatId != chatKey) {
                         _state.update { cur ->
                             val prev = cur.unreadCounts[chatKey] ?: 0
@@ -1254,7 +1522,14 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
                                     msg.mediaType?.startsWith("audio/") == true -> "Sent a voice message"
                                     else -> msg.content.ifBlank { "New message" }
                                 }
-                            NotificationHelper.showIncomingMessage(getApplication(), chatKey, title, body)
+                            NotificationHelper.showIncomingMessage(
+                                context = getApplication(),
+                                chatId = chatKey,
+                                title = title,
+                                body = body,
+                                playSound = playSound,
+                                vibrate = vibrate
+                            )
                         }
                     }
                 }

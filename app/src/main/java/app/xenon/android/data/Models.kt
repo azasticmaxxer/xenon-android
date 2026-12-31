@@ -154,18 +154,67 @@ data class ChatPrefs(
     val starred: Set<String> = emptySet(),
     val pinned: Set<String> = emptySet(),
     val muted: Set<String> = emptySet(),
+    val mutedUntil: Map<String, Long> = emptyMap(),
     val archived: Set<String> = emptySet(),
     val blocked: Set<String> = emptySet(),
+    val reported: Set<String> = emptySet(),
+    val noSoundChats: Set<String> = emptySet(),
+    val noVibrateChats: Set<String> = emptySet(),
+    val disappearingMs: Map<String, Long> = emptyMap(),
     val clearedAt: Map<String, Long> = emptyMap(),
     val pinnedMessages: Map<String, String> = emptyMap()
-)
+) {
+    fun isChatMuted(chatId: String, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val until = mutedUntil[chatId]
+        if (until != null) {
+            return until == Long.MAX_VALUE || until > nowMs
+        }
+        return chatId in muted
+    }
+}
+
+enum class BubbleTheme(val label: String, val darkOut: Long, val lightOut: Long, val darkAccent: Long, val lightAccent: Long) {
+    WHATSAPP("WhatsApp Green", 0xFF005C4BL, 0xFFD9FDD3L, 0xFF21C063L, 0xFF1DAB61L),
+    OCEAN("Ocean Blue", 0xFF0B4F6CL, 0xFFD4ECFDL, 0xFF38BDF8L, 0xFF0284C7L),
+    VIOLET("Royal Violet", 0xFF3B1F6EL, 0xFFE9DDFEL, 0xFFA78BFAL, 0xFF7C3AEDL),
+    AMBER("Sunset Amber", 0xFF6B3A0AL, 0xFFFEECC8L, 0xFFFBBF24L, 0xFFD97706L)
+}
+
+enum class DisappearingTimer(val label: String, val durationMs: Long) {
+    OFF("Off", 0L),
+    H24("24 hours", 24L * 60 * 60 * 1000),
+    D7("7 days", 7L * 24 * 60 * 60 * 1000),
+    D90("90 days", 90L * 24 * 60 * 60 * 1000);
+
+    companion object {
+        fun fromMs(ms: Long): DisappearingTimer = values().find { it.durationMs == ms } ?: OFF
+    }
+}
+
+enum class MuteDuration(val label: String, val durationMs: Long) {
+    H8("8 hours", 8L * 60 * 60 * 1000),
+    W1("1 week", 7L * 24 * 60 * 60 * 1000),
+    ALWAYS("Always", -1L)
+}
+
+enum class UploadQuality(val label: String, val maxDim: Int, val quality: Int) {
+    DATA_SAVER("Data Saver", 720, 62),
+    STANDARD("Standard", 1280, 78),
+    HD("HD Quality", 2048, 92)
+}
+
+enum class StatusPrivacy(val label: String) {
+    EVERYONE("Everyone"),
+    CONTACTS_EXCEPT("Hide from selected")
+}
 
 enum class ChatWallpaper(val label: String, val darkBg: Long, val lightBg: Long, val showDots: Boolean) {
-    CLASSIC_DOTS("Classic Dots", 0xFF0B141AL, 0xFFEFEAE2L, true),
+    CLASSIC_DOTS("Classic Doodle", 0xFF0B141AL, 0xFFEFEAE2L, true),
     SOLID("Solid Clean", 0xFF0E161CL, 0xFFF3F0E9L, false),
     EMERALD("Emerald Night", 0xFF061B18L, 0xFFE1F3EEL, true),
     INDIGO("Midnight Indigo", 0xFF0C1224L, 0xFFE6EAF7L, true),
-    SLATE("Sunset Slate", 0xFF1A1423L, 0xFFF4EBF0L, true)
+    SLATE("Sunset Slate", 0xFF1A1423L, 0xFFF4EBF0L, true),
+    CUSTOM_PHOTO("Custom Photo", 0xFF0B141AL, 0xFFEFEAE2L, false)
 }
 
 enum class FontScale(val label: String, val sp: Float) {
@@ -222,6 +271,28 @@ data class VersionChangelogEntry(
 )
 
 val XenonVersionHistory: List<VersionChangelogEntry> = listOf(
+    VersionChangelogEntry(
+        version = "1.10.0",
+        date = "Dec 31, 2026",
+        title = "Custom WhatsApp Wallpapers, Animations, App Lock & Power Pack",
+        added = listOf(
+            "Custom WhatsApp chat background picker (choose any gallery photo) with adjustable wallpaper dim slider",
+            "4 Bubble Themes (WhatsApp Green, Ocean Blue, Royal Violet, Sunset Amber)",
+            "Upgraded WhatsApp animations: message pop-in/slide-up, spring swipe-to-reply bounce, animated reaction chips, smooth tab/filter transitions, and jump-to-quote pulse",
+            "Image & video preview before sending with caption box and 90° rotate button",
+            "HD / Standard / Data Saver upload quality toggle",
+            "Status Story Replies (DM quoting the story) and Status Audience Privacy (Everyone / Hide from selected)",
+            "Built-in Stickers tab inside the composer alongside GIFs",
+            "Disappearing Messages per chat (Off / 24h / 7d / 90d) and Mute Duration options (8h / 1w / Always)",
+            "App Lock (4-digit PIN with optional lock on reopen) inside Profile & Settings",
+            "Privacy toggles: Read Receipts (blue ticks) & Online Status visibility",
+            "Report User action, Delete Account option, and per-chat Sound & Vibration toggles",
+            "Inline Notification Reply straight from the Android notification shade",
+            "In-chat search match counter with ▲ / ▼ jump buttons",
+            "Chat export in both .txt and .json formats, plus clickable Link Preview cards in messages",
+            "WhatsApp-style max 3 pinned chats limit"
+        )
+    ),
     VersionChangelogEntry(
         version = "1.9.0",
         date = "Dec 31, 2026",

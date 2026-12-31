@@ -73,7 +73,11 @@ class MainActivity : ComponentActivity() {
             var showCreateStatusDialog by remember { mutableStateOf(false) }
             var viewingStatusProfile by remember { mutableStateOf<UserProfile?>(null) }
 
-            XenonTheme(darkTheme = state.isDarkMode) {
+            XenonTheme(darkTheme = state.isDarkMode, bubbleTheme = state.bubbleTheme) {
+                if (state.isAuthenticated && state.isAppLocked) {
+                    AppLockScreen(onUnlock = viewModel::unlockApp)
+                    return@XenonTheme
+                }
                 Box(modifier = Modifier.fillMaxSize()) {
                     androidx.compose.animation.AnimatedContent(
                         targetState = Pair(state.isAuthenticated, state.activeChatId),
@@ -146,10 +150,13 @@ class MainActivity : ComponentActivity() {
                                 onSearchQueryChange = viewModel::setInChatSearchQuery,
                                 onTogglePin = { viewModel.togglePinned(activeChatId) },
                                 onToggleMute = { viewModel.toggleMuted(activeChatId) },
+                                onSetMuteDuration = { dur -> viewModel.setMuteDuration(activeChatId, dur) },
+                                onSetDisappearingTimer = { timer -> viewModel.setDisappearingTimer(activeChatId, timer) },
                                 onToggleArchive = { viewModel.toggleArchived(activeChatId) },
                                 onToggleBlock = { viewModel.toggleBlocked(activeChatId) },
+                                onReportUser = { viewModel.reportUser(activeChatId) },
                                 onClearChat = { viewModel.clearChat(activeChatId) },
-                                onExportChat = { viewModel.exportChatTranscript(context, activeChatId) },
+                                onExportChat = { asJson -> viewModel.exportChatTranscript(context, activeChatId, asJson) },
                                 onUnpinMessage = { viewModel.unpinMessage(activeChatId) },
                                 onSetReply = viewModel::setReplyTo,
                                 onClearReply = { viewModel.setReplyTo(null) },
@@ -157,7 +164,9 @@ class MainActivity : ComponentActivity() {
                                 onToggleReaction = viewModel::toggleReaction,
                                 onOpenPollDialog = { showPollDialog = true },
                                 onOpenMediaViewer = { viewModel.setMediaViewer(it) },
-                                onUploadUri = { uri, kind, name -> viewModel.uploadAndSendUri(context, uri, kind, name) },
+                                onUploadUri = { uri, kind, name, caption, rot ->
+                                    viewModel.uploadAndSendUri(context, uri, kind, name, caption, rot)
+                                },
                                 onUploadVoiceBytes = { bytes -> viewModel.uploadAndSendBytes(bytes, "audio/mp4", "m4a", "Voice message") },
                                 onLoadGifs = viewModel::loadGifs,
                                 onSendGif = viewModel::sendGif,
@@ -233,6 +242,14 @@ class MainActivity : ComponentActivity() {
                                 user = state.currentUser!!,
                                 isDarkMode = state.isDarkMode,
                                 wallpaper = state.wallpaper,
+                                customWallpaperPath = state.customWallpaperPath,
+                                wallpaperDim = state.wallpaperDim,
+                                bubbleTheme = state.bubbleTheme,
+                                uploadQuality = state.uploadQuality,
+                                readReceiptsEnabled = state.readReceiptsEnabled,
+                                onlineStatusEnabled = state.onlineStatusEnabled,
+                                appLockEnabled = state.appLockPin != null,
+                                statusPrivacy = state.statusPrivacy,
                                 fontScale = state.fontScale,
                                 notificationsEnabled = state.notificationsEnabled,
                                 isRealtimeConnected = state.isRealtimeConnected,
@@ -240,6 +257,15 @@ class MainActivity : ComponentActivity() {
                                 updateState = state.updateState,
                                 onSetDarkMode = viewModel::setDarkMode,
                                 onSetWallpaper = viewModel::setWallpaper,
+                                onPickCustomWallpaper = { uri -> viewModel.setCustomWallpaper(context, uri) },
+                                onClearCustomWallpaper = viewModel::clearCustomWallpaper,
+                                onSetWallpaperDim = viewModel::setWallpaperDim,
+                                onSetBubbleTheme = viewModel::setBubbleTheme,
+                                onSetUploadQuality = viewModel::setUploadQuality,
+                                onSetReadReceipts = viewModel::setReadReceiptsEnabled,
+                                onSetOnlineStatus = viewModel::setOnlineStatusEnabled,
+                                onSetAppLockPin = viewModel::setAppLockPin,
+                                onSetStatusPrivacy = viewModel::setStatusPrivacy,
                                 onSetFontScale = viewModel::setFontScale,
                                 onSetNotifications = viewModel::setNotificationsEnabled,
                                 onOpenUpdates = {
@@ -253,6 +279,7 @@ class MainActivity : ComponentActivity() {
                                     showSettingsDialog = false
                                     showAccountDialog = true
                                 },
+                                onDeleteAccount = viewModel::deleteAccountAndSignOut,
                                 onSave = viewModel::updateProfileInfo,
                                 onPickPhoto = { uri -> viewModel.updateProfilePhoto(context, uri) },
                                 onLogout = viewModel::signOut,
@@ -330,7 +357,13 @@ class MainActivity : ComponentActivity() {
                         }
 
                         viewingStatusProfile?.let { prof ->
-                            StatusViewerDialog(profile = prof, onDismiss = { viewingStatusProfile = null })
+                            StatusViewerDialog(
+                                profile = prof,
+                                onReply = if (prof.id != state.currentUser?.id) {
+                                    { text -> viewModel.replyToStatus(prof, text) }
+                                } else null,
+                                onDismiss = { viewingStatusProfile = null }
+                            )
                         }
 
                         state.mediaViewer?.let { payload ->
@@ -348,6 +381,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        viewModel.lockAppIfEnabled()
     }
 
     override fun onResume() {
