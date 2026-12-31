@@ -748,6 +748,7 @@ private fun ChatRowItem(row: ChatListRow, onClick: () -> Unit) {
                     fontSize = 16.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )

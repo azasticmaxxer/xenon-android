@@ -13,6 +13,18 @@ data class AuthSession(
     val avatarUrl: String?
 )
 
+private val CombiningMarksRegex = Regex("""[\p{M}\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]+""")
+private val MultiSpaceRegex = Regex("""\s+""")
+
+fun sanitizeDisplayName(raw: String, fallback: String = "Xenon User", maxLen: Int = 36): String {
+    val cleaned = raw
+        .replace(CombiningMarksRegex, "")
+        .replace(MultiSpaceRegex, " ")
+        .trim()
+        .take(maxLen)
+    return cleaned.ifBlank { fallback }
+}
+
 data class UserProfile(
     val id: String,
     val realName: String,
@@ -31,11 +43,11 @@ data class UserProfile(
     companion object {
         fun fromJson(obj: JSONObject): UserProfile = UserProfile(
             id = obj.optString("id"),
-            realName = obj.optString("real_name").ifBlank { "Xenon User" },
-            username = obj.optString("username").ifBlank { "user" },
+            realName = sanitizeDisplayName(obj.optString("real_name"), "Xenon User"),
+            username = sanitizeDisplayName(obj.optString("username"), "user", 24),
             avatarUrl = obj.optString("avatar_url").takeIf { it.isNotBlank() && it != "null" },
             isAdmin = obj.optBoolean("is_admin", false),
-            bio = obj.optString("bio").takeIf { it != "null" } ?: "",
+            bio = obj.optString("bio").takeIf { it != "null" }?.let { it.replace(CombiningMarksRegex, "").take(140) } ?: "",
             hideStatus = obj.optBoolean("hide_status", false),
             noteText = obj.optString("note_text").takeIf { it.isNotBlank() && it != "null" },
             noteSongTitle = obj.optString("note_song_title").takeIf { it.isNotBlank() && it != "null" },
@@ -55,11 +67,11 @@ data class EmbeddedProfile(
         fun fromJson(obj: JSONObject?): EmbeddedProfile? {
             if (obj == null) return null
             return EmbeddedProfile(
-                realName = obj.optString("real_name").ifBlank { "User" },
-                username = obj.optString("username").ifBlank { "user" },
+                realName = sanitizeDisplayName(obj.optString("real_name"), "User"),
+                username = sanitizeDisplayName(obj.optString("username"), "user", 24),
                 avatarUrl = obj.optString("avatar_url").takeIf { it.isNotBlank() && it != "null" },
                 isAdmin = obj.optBoolean("is_admin", false),
-                bio = obj.optString("bio").takeIf { it != "null" } ?: ""
+                bio = obj.optString("bio").takeIf { it != "null" }?.let { it.replace(CombiningMarksRegex, "").take(140) } ?: ""
             )
         }
     }
@@ -210,6 +222,16 @@ data class VersionChangelogEntry(
 )
 
 val XenonVersionHistory: List<VersionChangelogEntry> = listOf(
+    VersionChangelogEntry(
+        version = "1.8.0",
+        date = "Dec 31, 2026",
+        title = "Invisible Message Bubble & Zalgo Name Fix",
+        fixed = listOf(
+            "Fixed first-in-group messages (both sent and received) rendering invisible on Android 7–9 / Vivo Y91 by replacing non-convex Outline.Generic bubble clip/shadow with convex RoundedCornerShape + sibling Canvas tail",
+            "Fixed animated 3-dot typing bubble using the same convex-safe shape + tail",
+            "Sanitized Zalgo / excessive Unicode combining marks from display names, usernames, and bios so names stay cleanly inside profile rows, headers, and quoted replies"
+        )
+    ),
     VersionChangelogEntry(
         version = "1.7.0",
         date = "Dec 31, 2026",

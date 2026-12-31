@@ -732,8 +732,18 @@ fun ChatScreen(
                                         }
 
                                         val bubbleShape = remember(isMine, isFirstInGroup) {
-                                            WhatsAppBubbleShape(isMine = isMine, showTail = isFirstInGroup)
+                                            if (isFirstInGroup) {
+                                                RoundedCornerShape(
+                                                    topStart = if (!isMine) 0.dp else 10.dp,
+                                                    topEnd = if (isMine) 0.dp else 10.dp,
+                                                    bottomStart = 10.dp,
+                                                    bottomEnd = 10.dp
+                                                )
+                                            } else {
+                                                RoundedCornerShape(10.dp)
+                                            }
                                         }
+                                        val bubbleColor = if (isMine) c.bubbleOut else c.bubbleIn
                                         val mediaUrl = msg.mediaUrl
                                         val mt = msg.mediaType.orEmpty()
                                         val hasMedia = !mediaUrl.isNullOrBlank()
@@ -747,41 +757,45 @@ fun ChatScreen(
                                             horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
                                             modifier = Modifier.widthIn(max = 304.dp)
                                         ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .shadow(
-                                                        elevation = 0.8.dp,
-                                                        shape = bubbleShape,
-                                                        clip = false,
-                                                        ambientColor = c.bubbleShadow,
-                                                        spotColor = c.bubbleShadow
-                                                    )
-                                                    .clip(bubbleShape)
-                                                    .background(if (isMine) c.bubbleOut else c.bubbleIn)
-                                                    .combinedClickable(
-                                                        onClick = {},
-                                                        onDoubleClick = {
-                                                            if (poll == null) {
-                                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                                onToggleReaction(msg.id, "❤️")
-                                                            }
-                                                        },
-                                                        onLongClick = { onMessageLongPress(msg) }
-                                                    )
-                                            ) {
-                                                // Symmetric inner padding compensating for the 7dp speech tail
-                                                val padStart = if (!isMine && isFirstInGroup) (if (isPureVisualMedia) 10.dp else 16.dp) else (if (isPureVisualMedia) 3.dp else 9.dp)
-                                                val padEnd = if (isMine && isFirstInGroup) (if (isPureVisualMedia) 10.dp else 16.dp) else (if (isPureVisualMedia) 3.dp else 9.dp)
-                                                val padVert = if (isPureVisualMedia) 3.dp else 6.dp
-
-                                                Column(
-                                                    modifier = Modifier.padding(
-                                                        start = padStart,
-                                                        end = padEnd,
-                                                        top = padVert,
-                                                        bottom = padVert
-                                                    )
+                                            Row(verticalAlignment = Alignment.Top) {
+                                                if (!isMine) {
+                                                    if (isFirstInGroup) {
+                                                        WhatsAppBubbleTail(isMine = false, color = bubbleColor)
+                                                    } else {
+                                                        Spacer(Modifier.width(7.dp))
+                                                    }
+                                                }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .shadow(
+                                                            elevation = 0.8.dp,
+                                                            shape = bubbleShape,
+                                                            clip = false,
+                                                            ambientColor = c.bubbleShadow,
+                                                            spotColor = c.bubbleShadow
+                                                        )
+                                                        .clip(bubbleShape)
+                                                        .background(bubbleColor)
+                                                        .combinedClickable(
+                                                            onClick = {},
+                                                            onDoubleClick = {
+                                                                if (poll == null) {
+                                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                    onToggleReaction(msg.id, "❤️")
+                                                                }
+                                                            },
+                                                            onLongClick = { onMessageLongPress(msg) }
+                                                        )
                                                 ) {
+                                                    val padHoriz = if (isPureVisualMedia) 3.dp else 9.dp
+                                                    val padVert = if (isPureVisualMedia) 3.dp else 6.dp
+
+                                                    Column(
+                                                        modifier = Modifier.padding(
+                                                            horizontal = padHoriz,
+                                                            vertical = padVert
+                                                        )
+                                                    ) {
                                                     if (!isMine && isGlobal && isFirstInGroup) {
                                                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 2.dp)) {
                                                             Text(
@@ -986,6 +1000,14 @@ fun ChatScreen(
                                                             )
                                                         }
                                                     }
+                                                    }
+                                                }
+                                                if (isMine) {
+                                                    if (isFirstInGroup) {
+                                                        WhatsAppBubbleTail(isMine = true, color = bubbleColor)
+                                                    } else {
+                                                        Spacer(Modifier.width(7.dp))
+                                                    }
                                                 }
                                             }
 
@@ -999,8 +1021,8 @@ fun ChatScreen(
                                                     modifier = Modifier
                                                         .offset(y = (-6).dp)
                                                         .padding(
-                                                            start = if (!isMine && isFirstInGroup) 12.dp else 6.dp,
-                                                            end = if (isMine && isFirstInGroup) 12.dp else 6.dp
+                                                            start = if (!isMine) 12.dp else 6.dp,
+                                                            end = if (isMine) 12.dp else 6.dp
                                                         ),
                                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                                 ) {
@@ -1043,16 +1065,19 @@ fun ChatScreen(
                                         .fillMaxWidth()
                                         .padding(top = 6.dp, bottom = 2.dp),
                                     horizontalArrangement = Arrangement.Start,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.Top
                                 ) {
                                     if (isGlobal) Spacer(Modifier.width(32.dp))
-                                    val typingShape = remember { WhatsAppBubbleShape(isMine = false, showTail = true) }
+                                    val typingShape = remember {
+                                        RoundedCornerShape(topStart = 0.dp, topEnd = 10.dp, bottomStart = 10.dp, bottomEnd = 10.dp)
+                                    }
+                                    WhatsAppBubbleTail(isMine = false, color = c.bubbleIn)
                                     Box(
                                         modifier = Modifier
                                             .shadow(0.8.dp, typingShape, ambientColor = c.bubbleShadow, spotColor = c.bubbleShadow)
                                             .clip(typingShape)
                                             .background(c.bubbleIn)
-                                            .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
+                                            .padding(horizontal = 12.dp, vertical = 8.dp)
                                     ) {
                                         TypingDotsIndicator(color = c.textMuted)
                                     }

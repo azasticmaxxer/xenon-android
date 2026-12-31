@@ -136,6 +136,35 @@ class WhatsAppBubbleShape(
 }
 
 /**
+ * Tiny sibling speech-bubble tail triangle rendered cleanly alongside a convex
+ * RoundedCornerShape so Android 7–9 HWUI (e.g. Vivo Y91) never drops the bubble.
+ */
+@Composable
+fun WhatsAppBubbleTail(
+    isMine: Boolean,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.size(width = 7.dp, height = 10.dp)) {
+        val w = size.width
+        val h = size.height
+        val path = Path().apply {
+            if (isMine) {
+                moveTo(0f, 0f)
+                lineTo(w, 0f)
+                lineTo(0f, h)
+            } else {
+                moveTo(w, 0f)
+                lineTo(0f, 0f)
+                lineTo(w, h)
+            }
+            close()
+        }
+        drawPath(path = path, color = color)
+    }
+}
+
+/**
  * Vector-drawn WhatsApp checkmarks matching exact overlapping proportions,
  * stroke weight, and read-blue color transition animation.
  */

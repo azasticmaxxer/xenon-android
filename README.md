@@ -4,14 +4,19 @@
 
 To give every phone the best possible experience without sacrificing features, Xenon ships in **two separate, purpose-tuned release editions** compiled from the same unified codebase:
 
-## Direct APK Downloads (v1.7.0)
+## Direct APK Downloads (v1.8.0)
 
 **Both editions install and run on Android 7.0 through Android 15 (`minSdk 24`, `armeabi-v7a` + `arm64-v8a`)** — including the **Vivo Y91**! Both builds have **100% identical features and animations**; Legacy only tunes memory/image/cache limits for older devices:
 
-- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.7.0-Legacy-OldDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.7.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
-- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.7.0-Modern-NewDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.7.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
+- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.8.0-Legacy-OldDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.8.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
+- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.8.0-Modern-NewDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.8.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
 
-> **Already on `v1.5.0` or `v1.6.0`?** Open the **Updates** tab inside Xenon and tap **Check for updates** to install `v1.7.0` right from the app!
+> **Already on `v1.5.0–v1.7.0`?** Open the **Updates** tab inside Xenon and tap **Check for updates** to install `v1.8.0` right from the app!
+
+### What's New in v1.8.0 (Critical Visual Fix)
+- **Fixed Invisible Sent & Received Message Bubbles:** Replaced the non-convex `Outline.Generic` bubble shape (which caused Android 8.1 / Vivo Y91 HWUI to silently drop every first-in-group bubble!) with a convex `RoundedCornerShape` + crisp sibling `Canvas` speech-bubble tail—same exact WhatsApp look, 100% visible on every Android version.
+- **Fixed Zalgo / Excessive Unicode Names Overflowing:** Added `sanitizeDisplayName()` to strip stacked Unicode combining marks & zero-width/bidi abuse characters from display names, usernames, and bios so names stay crisp, single-line, and contained inside chat rows, headers, stories, and quoted replies.
+- **Fixed Typing Indicator Bubble:** Updated the 3-dot animated typing bubble to use the same convex-safe shape + tail.
 
 ### What's New in v1.7.0 (Deep-Scan Blank Chat Fix)
 - **Race-Free Message Merging:** `refreshData()` merges server messages with realtime messages by ID instead of overwriting in-flight messages.

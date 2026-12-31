@@ -1,10 +1,10 @@
 # Xenon Legacy Edition — Built for Old & Budget Android Devices
 
 **Package:** `app.xenon.android`  
-**Version:** `1.7.0-legacy`  
+**Version:** `1.8.0-legacy`  
 **Supported OS:** Android 7.0 Nougat through Android 15 (`minSdk 24`, `targetSdk 35`) — *tuned specifically for Android 7–9 and low-RAM devices*  
 **Architectures:** `armeabi-v7a` (32-bit ARM) and `arm64-v8a` (64-bit ARM)  
-**APK File:** `Xenon-v1.7.0-Legacy-OldDevices.apk`  
+**APK File:** `Xenon-v1.8.0-Legacy-OldDevices.apk`  
 **Web App:** [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/)
 
 ---
