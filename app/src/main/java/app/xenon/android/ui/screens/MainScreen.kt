@@ -187,9 +187,10 @@ fun MainScreen(
                             targetState = when (state.activeTab) {
                                 MainTab.CHATS -> "Xenon"
                                 MainTab.STATUS -> "Status"
-                                MainTab.STARRED -> "Starred"
+                                MainTab.STARRED -> "Starred Messages"
                                 MainTab.UPDATES -> "Updates"
                                 MainTab.ARCHIVED -> "Archived"
+                                MainTab.SETTINGS -> "Settings"
                             },
                             animationSpec = tween(180),
                             label = "headerTitle"
@@ -251,6 +252,10 @@ fun MainScreen(
                                 DropdownMenuItem(
                                     text = { Text("New chat", color = c.textPrimary) },
                                     onClick = { menuExpanded = false; onOpenNewChat() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Starred messages", color = c.textPrimary) },
+                                    onClick = { menuExpanded = false; onSelectTab(MainTab.STARRED) }
                                 )
                                 DropdownMenuItem(
                                     text = { Text("Archived chats", color = c.textPrimary) },
@@ -359,18 +364,6 @@ fun MainScreen(
                         colors = navItemColors()
                     )
                     NavigationBarItem(
-                        selected = state.activeTab == MainTab.STARRED,
-                        onClick = { onSelectTab(MainTab.STARRED) },
-                        icon = {
-                            Icon(
-                                if (state.activeTab == MainTab.STARRED) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                                contentDescription = "Starred"
-                            )
-                        },
-                        label = { Text("Starred", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) },
-                        colors = navItemColors()
-                    )
-                    NavigationBarItem(
                         selected = state.activeTab == MainTab.UPDATES,
                         onClick = { onSelectTab(MainTab.UPDATES) },
                         icon = {
@@ -386,6 +379,18 @@ fun MainScreen(
                             }
                         },
                         label = { Text("Updates", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) },
+                        colors = navItemColors()
+                    )
+                    NavigationBarItem(
+                        selected = state.activeTab == MainTab.SETTINGS,
+                        onClick = { onSelectTab(MainTab.SETTINGS) },
+                        icon = {
+                            Icon(
+                                if (state.activeTab == MainTab.SETTINGS) Icons.Filled.Settings else Icons.Outlined.Settings,
+                                contentDescription = "Settings"
+                            )
+                        },
+                        label = { Text("Settings", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) },
                         colors = navItemColors()
                     )
                 }
@@ -675,9 +680,127 @@ fun MainScreen(
                             onInstallUpdate = onInstallUpdate
                         )
                     }
+
+                    MainTab.SETTINGS -> {
+                        val me = state.currentUser
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (me != null) {
+                                item {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(c.bgHeader)
+                                            .border(1.dp, c.border, RoundedCornerShape(16.dp))
+                                            .clickable { onOpenSettings() }
+                                            .padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        UserAvatar(avatarUrl = me.avatarUrl, size = 56.dp, showOnlineDot = !me.hideStatus)
+                                        Spacer(Modifier.width(14.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(me.realName, color = c.textPrimary, fontSize = 16.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("@${me.username}", color = c.textMuted, fontSize = 13.sp)
+                                            Text(
+                                                me.bio.ifBlank { "Tap to edit profile, photo, and about" },
+                                                color = c.textSecondary,
+                                                fontSize = 12.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = c.textMuted)
+                                    }
+                                }
+                            }
+                            item {
+                                Text("PREFERENCES", color = c.textMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+                            }
+                            item {
+                                SettingsRowCard(
+                                    icon = Icons.Outlined.Palette,
+                                    title = "Appearance & Chat Wallpaper",
+                                    subtitle = "${if (state.isDarkMode) "Dark" else "Light"} mode · ${state.wallpaper.label} · ${state.bubbleTheme.label}",
+                                    onClick = onOpenSettings
+                                )
+                            }
+                            item {
+                                SettingsRowCard(
+                                    icon = Icons.Outlined.Lock,
+                                    title = "Privacy & Security",
+                                    subtitle = "Read receipts, online status, and App Lock PIN (${if (state.appLockPin != null) "Enabled" else "Off"})",
+                                    onClick = onOpenSettings
+                                )
+                            }
+                            item {
+                                SettingsRowCard(
+                                    icon = Icons.Outlined.Notifications,
+                                    title = "Notifications & Media",
+                                    subtitle = "Notifications ${if (state.notificationsEnabled) "enabled" else "paused"} · Upload quality: ${state.uploadQuality.label}",
+                                    onClick = onOpenSettings
+                                )
+                            }
+                            item {
+                                SettingsRowCard(
+                                    icon = Icons.Outlined.StarOutline,
+                                    title = "Starred Messages",
+                                    subtitle = "${state.chatPrefs.starred.size} saved messages",
+                                    onClick = { onSelectTab(MainTab.STARRED) }
+                                )
+                            }
+                            item {
+                                SettingsRowCard(
+                                    icon = Icons.Outlined.Archive,
+                                    title = "Archived Conversations",
+                                    subtitle = "${state.chatPrefs.archived.size} archived",
+                                    onClick = { onSelectTab(MainTab.ARCHIVED) }
+                                )
+                            }
+                            item {
+                                SettingsRowCard(
+                                    icon = if (state.isDarkMode) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                                    title = if (state.isDarkMode) "Switch to Light Mode" else "Switch to Dark Mode",
+                                    subtitle = "Quick theme toggle",
+                                    onClick = onToggleTheme
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsRowCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    val c = LocalXenonColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(c.bgHeader)
+            .border(0.75.dp, c.border, RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = c.accent, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = c.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+            Text(subtitle, color = c.textMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(18.dp))
     }
 }
 

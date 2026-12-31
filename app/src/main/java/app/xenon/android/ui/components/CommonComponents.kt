@@ -280,6 +280,29 @@ fun TypingDotsIndicator(
 }
 
 @Composable
+fun WhatsAppDefaultAvatar(modifier: Modifier = Modifier) {
+    val c = LocalXenonColors.current
+    val bgColor = if (c.isDark) Color(0xFF62727B) else Color(0xFFCFD8DC)
+    val fgColor = if (c.isDark) Color(0xFFDCE4E8) else Color(0xFFFFFFFF)
+    Canvas(modifier = modifier.clip(CircleShape).background(bgColor)) {
+        val w = size.width
+        val h = size.height
+        // Head
+        drawCircle(
+            color = fgColor,
+            radius = w * 0.19f,
+            center = Offset(w * 0.5f, h * 0.37f)
+        )
+        // Shoulders
+        drawOval(
+            color = fgColor,
+            topLeft = Offset(w * 0.14f, h * 0.60f),
+            size = androidx.compose.ui.geometry.Size(w * 0.72f, h * 0.58f)
+        )
+    }
+}
+
+@Composable
 fun UserAvatar(
     avatarUrl: String?,
     size: Dp,
@@ -306,27 +329,17 @@ fun UserAvatar(
                 )
             }
         } else if (!avatarUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = avatarUrl,
-                contentDescription = "Avatar",
-                placeholder = painterResource(R.drawable.xenon_logo),
-                error = painterResource(R.drawable.xenon_logo),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(CircleShape)
-                    .background(c.bgInput)
-            )
+            Box(modifier = Modifier.fillMaxSize().clip(CircleShape)) {
+                WhatsAppDefaultAvatar(modifier = Modifier.fillMaxSize())
+                AsyncImage(
+                    model = avatarUrl,
+                    contentDescription = "Profile photo",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         } else {
-            Image(
-                painter = painterResource(R.drawable.xenon_logo),
-                contentDescription = "Avatar",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(CircleShape)
-                    .background(c.bgInput)
-            )
+            WhatsAppDefaultAvatar(modifier = Modifier.fillMaxSize())
         }
 
         if (showOnlineDot) {

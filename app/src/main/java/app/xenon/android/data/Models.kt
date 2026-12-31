@@ -258,7 +258,7 @@ data class ActiveCall(
     val isVideo: Boolean
 )
 
-enum class MainTab { CHATS, STATUS, STARRED, UPDATES, ARCHIVED }
+enum class MainTab { CHATS, STATUS, STARRED, UPDATES, ARCHIVED, SETTINGS }
 enum class ChatFilter { ALL, UNREAD, ONLINE }
 
 data class VersionChangelogEntry(
@@ -271,6 +271,22 @@ data class VersionChangelogEntry(
 )
 
 val XenonVersionHistory: List<VersionChangelogEntry> = listOf(
+    VersionChangelogEntry(
+        version = "1.11.0",
+        date = "Dec 31, 2026",
+        title = "New App Icon, Formal Google Chat Experience & Settings Tab",
+        added = listOf(
+            "New official Xenon app icon across all launcher sizes and branding",
+            "Classic WhatsApp-style silhouette default profile picture",
+            "Dedicated Settings tab in the bottom navigation bar (cleanly separated from Updates)",
+            "Refined formal typography and Google Chat-style messaging composer and spacing",
+            "Upgraded floating long-press emoji reaction bar and formal message action sheet"
+        ),
+        removed = listOf(
+            "Voice message recording button and audio hold-to-record UI",
+            "Duplicate App Updates row inside Settings (now solely in the Updates tab)"
+        )
+    ),
     VersionChangelogEntry(
         version = "1.10.0",
         date = "Dec 31, 2026",

@@ -1481,12 +1481,8 @@ fun ChatScreen(
                                 Box(modifier = Modifier.weight(1f).padding(vertical = 7.dp)) {
                                     if (draft.isEmpty()) {
                                         Text(
-                                            text = if (isRecording) {
-                                                String.format(Locale.US, "Recording  %d:%02d  ·  release to send", recordSeconds / 60, recordSeconds % 60)
-                                            } else {
-                                                "Message"
-                                            },
-                                            color = if (isRecording) c.danger else c.textMuted,
+                                            text = "Type a message",
+                                            color = c.textMuted,
                                             fontSize = 15.sp
                                         )
                                     }
@@ -1535,64 +1531,39 @@ fun ChatScreen(
                             }
 
                             val hasText = draft.isNotBlank()
-                            val pulseTransition = rememberInfiniteTransition(label = "recPulse")
-                            val recScale by pulseTransition.animateFloat(
-                                initialValue = 1f,
-                                targetValue = if (isRecording) 1.12f else 1f,
-                                animationSpec = infiniteRepeatable(tween(550, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-                                label = "recScale"
+                            val sendBg by animateColorAsState(
+                                targetValue = if (hasText) c.accent else c.bgInput,
+                                animationSpec = tween(160),
+                                label = "sendBtnBg"
+                            )
+                            val sendTint by animateColorAsState(
+                                targetValue = if (hasText) Color.White else c.textMuted,
+                                animationSpec = tween(160),
+                                label = "sendBtnTint"
                             )
 
                             Box(
                                 modifier = Modifier
-                                    .size(46.dp)
-                                    .graphicsLayer {
-                                        val s = if (isRecording) recScale else 1f
-                                        scaleX = s
-                                        scaleY = s
-                                    }
-                                    .shadow(2.dp, CircleShape, ambientColor = c.bubbleShadow, spotColor = c.bubbleShadow)
+                                    .size(44.dp)
+                                    .shadow(if (hasText) 2.dp else 0.dp, CircleShape, ambientColor = c.bubbleShadow, spotColor = c.bubbleShadow)
                                     .clip(CircleShape)
-                                    .background(if (isRecording) c.danger else c.accent)
-                                    .then(
-                                        if (hasText) {
-                                            Modifier.clickable {
-                                                val text = draft
-                                                draft = ""
-                                                onSaveDraft(chatId, "")
-                                                showEmojiPicker = false
-                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                onSendMessage(text)
-                                            }
-                                        } else {
-                                            Modifier.pointerInput(Unit) {
-                                                detectTapGestures(
-                                                    onPress = {
-                                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                        startRecording()
-                                                        tryAwaitRelease()
-                                                        stopRecordingAndSend()
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    ),
+                                    .background(sendBg)
+                                    .clickable(enabled = hasText) {
+                                        val text = draft
+                                        draft = ""
+                                        onSaveDraft(chatId, "")
+                                        showEmojiPicker = false
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSendMessage(text)
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
-                                AnimatedContent(
-                                    targetState = hasText,
-                                    transitionSpec = {
-                                        (scaleIn(tween(150)) + fadeIn(tween(150))) togetherWith
-                                            (scaleOut(tween(120)) + fadeOut(tween(120)))
-                                    },
-                                    label = "sendMicMorph"
-                                ) { showSend ->
-                                    if (showSend) {
-                                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.White, modifier = Modifier.size(20.dp))
-                                    } else {
-                                        Icon(Icons.Filled.Mic, contentDescription = "Hold to record voice", tint = Color.White, modifier = Modifier.size(21.dp))
-                                    }
-                                }
+                                Icon(
+                                    Icons.AutoMirrored.Filled.Send,
+                                    contentDescription = "Send message",
+                                    tint = sendTint,
+                                    modifier = Modifier.size(19.dp)
+                                )
                             }
                         }
                     }

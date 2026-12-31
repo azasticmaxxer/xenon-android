@@ -80,49 +80,91 @@ fun MessageActionsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = c.bgHeader,
-        contentColor = c.textPrimary
+        contentColor = c.textPrimary,
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 22.dp)) {
             if (!isPoll) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(c.bgInput)
+                        .border(0.75.dp, c.border, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     listOf("👍", "❤️", "😂", "😮", "😢", "🙏").forEach { emoji ->
                         Text(
                             text = emoji,
-                            fontSize = 26.sp,
+                            fontSize = 24.sp,
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .clickable { onReact(emoji); onDismiss() }
-                                .padding(6.dp)
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
                         )
                     }
                 }
-                HorizontalDivider(color = c.border, thickness = 1.dp)
             }
-            Text(
-                text = "Sent $sentTimeLabel" + if (reactionCount > 0) " · $reactionCount reaction(s)" else "",
-                color = c.textMuted,
-                fontSize = 11.5.sp,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-            )
+
+            // Formal message preview card
+            if (message.content.isNotBlank()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(c.bgInput.copy(alpha = 0.7f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = if (isMine) "You" else (message.senderProfile?.realName ?: "Message"),
+                        color = c.accent,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = message.parsePoll()?.question ?: message.content,
+                        color = c.textPrimary,
+                        fontSize = 13.sp,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Sent $sentTimeLabel" + if (reactionCount > 0) " · $reactionCount reaction(s)" else "",
+                        color = c.textMuted,
+                        fontSize = 10.5.sp
+                    )
+                }
+            } else {
+                Text(
+                    text = "Sent $sentTimeLabel" + if (reactionCount > 0) " · $reactionCount reaction(s)" else "",
+                    color = c.textMuted,
+                    fontSize = 11.5.sp,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                )
+            }
+
+            HorizontalDivider(color = c.border, thickness = 0.75.dp)
+            Spacer(Modifier.height(4.dp))
             SheetRow("Reply", Icons.AutoMirrored.Filled.Reply) { onReply(); onDismiss() }
             SheetRow("Forward", Icons.AutoMirrored.Filled.Forward) { onForward(); onDismiss() }
-            SheetRow("Copy", Icons.Filled.ContentCopy) {
+            SheetRow("Copy text", Icons.Filled.ContentCopy) {
                 clipboard.setText(AnnotatedString(message.content))
                 onCopied()
                 onDismiss()
             }
-            SheetRow(if (isPinnedInChat) "Unpin message" else "Pin to chat", Icons.Filled.PushPin) { onTogglePinInChat(); onDismiss() }
-            SheetRow(if (isStarred) "Unstar" else "Star", Icons.Filled.Star) { onToggleStar(); onDismiss() }
+            SheetRow(if (isPinnedInChat) "Unpin message" else "Pin message", Icons.Filled.PushPin) { onTogglePinInChat(); onDismiss() }
+            SheetRow(if (isStarred) "Remove star" else "Star message", Icons.Filled.Star) { onToggleStar(); onDismiss() }
             if (isMine && !isPoll && message.mediaUrl.isNullOrBlank()) {
-                SheetRow("Edit", Icons.Filled.Edit) { onEdit(); onDismiss() }
+                SheetRow("Edit message", Icons.Filled.Edit) { onEdit(); onDismiss() }
             }
             if (isMine) {
-                SheetRow("Delete for everyone", Icons.Filled.Delete, tint = c.danger) { onDelete(); onDismiss() }
+                HorizontalDivider(color = c.border, thickness = 0.5.dp, modifier = Modifier.padding(vertical = 4.dp))
+                SheetRow("Delete message", Icons.Filled.Delete, tint = c.danger) { onDelete(); onDismiss() }
             }
         }
     }
@@ -777,68 +819,6 @@ fun ProfileSettingsDialog(
                         tint = c.textMuted,
                         modifier = Modifier.size(18.dp)
                     )
-                }
-
-                val updateSubtitle = when (updateState) {
-                    is UpdateState.Checking -> "Checking for updates..."
-                    is UpdateState.UpToDate -> "Up to date · checked ${updateState.checkedAtLabel}"
-                    is UpdateState.Available -> "v${updateState.info.versionName} available!"
-                    is UpdateState.Downloading -> "Downloading update..."
-                    is UpdateState.ReadyToInstall -> "Ready to install v${updateState.info.versionName}"
-                    is UpdateState.NeedsInstallPermission -> "Permission needed to install"
-                    is UpdateState.Error -> "Tap to retry update check"
-                    UpdateState.Idle -> "Tap to check for bug fixes & updates"
-                }
-                val updateHighlight = updateState.hasActionableUpdate
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (updateHighlight) Color(0x2200A884) else c.bgInput)
-                        .border(1.dp, if (updateHighlight) c.accent else c.border, RoundedCornerShape(10.dp))
-                        .clickable { onOpenUpdates() }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Icon(
-                            imageVector = Icons.Filled.SystemUpdate,
-                            contentDescription = null,
-                            tint = if (updateHighlight) c.accent else c.textSecondary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = "App Updates",
-                                color = c.textPrimary,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = updateSubtitle,
-                                color = if (updateHighlight) c.accent else c.textMuted,
-                                fontSize = 11.sp,
-                                fontWeight = if (updateHighlight) FontWeight.SemiBold else FontWeight.Normal
-                            )
-                        }
-                    }
-                    if (updateHighlight) {
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(c.accent)
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Filled.ChevronRight,
-                            contentDescription = null,
-                            tint = c.textMuted,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
                 }
 
                 Text(
