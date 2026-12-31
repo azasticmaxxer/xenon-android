@@ -349,6 +349,7 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
                 inChatSearchQuery = ""
             )
         }
+        refreshData()
     }
 
     fun closeChat() {
@@ -424,7 +425,14 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
     }
 
     fun clearChat(chatId: String) {
-        mutatePrefs { p -> p.copy(clearedAt = p.clearedAt + (chatId to System.currentTimeMillis())) }
+        val meId = _state.value.currentUser?.id
+        val latestServerMs = _state.value.messages
+            .filter { m ->
+                if (chatId == "global") m.receiverId == null
+                else (m.senderId == chatId && m.receiverId == meId) || (m.senderId == meId && m.receiverId == chatId)
+            }
+            .maxOfOrNull { it.createdAtMs } ?: 0L
+        mutatePrefs { p -> p.copy(clearedAt = p.clearedAt + (chatId to latestServerMs)) }
         showToast("Chat cleared")
     }
 
@@ -835,7 +843,12 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
 
     private fun addOrIgnoreMessage(item: MessageItem) {
         _state.update { s ->
-            if (s.messages.any { it.id == item.id }) s else s.copy(messages = s.messages + item)
+            if (s.messages.any { it.id == item.id }) {
+                s
+            } else {
+                val merged = (s.messages + item).sortedBy { it.createdAtMs }
+                s.copy(messages = merged)
+            }
         }
     }
 
@@ -943,48 +956,61 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
 
     // Realtime callbacks
     override fun onMessageInsert(record: JSONObject) {
-        viewModelScope.launch {
-            val senderId = record.optString("sender_id")
-            val known = _state.value.profiles.find { it.id == senderId }
-            val fallback = known?.let {
-                EmbeddedProfile(it.realName, it.username, it.avatarUrl, it.isAdmin, it.bio)
-            } ?: run {
-                val token = ensureFreshToken()
-                if (token != null) {
-                    client.fetchProfileById(token, senderId)?.let {
-                        EmbeddedProfile(it.realName, it.username, it.avatarUrl, it.isAdmin, it.bio)
-                    }
-                } else null
-            }
-            val msg = MessageItem.fromJson(record, fallback)
-            val s = _state.value
-            val meId = s.currentUser?.id
-            val isNew = s.messages.none { it.id == msg.id }
-            addOrIgnoreMessage(msg)
-            if (isNew && meId != null && msg.senderId != meId) {
-                val chatKey = if (msg.receiverId == null) "global" else msg.senderId
-                if (msg.receiverId == null || msg.receiverId == meId) {
-                    if (msg.senderId !in s.chatPrefs.blocked) {
-                        val isMuted = chatKey in s.chatPrefs.muted
-                        if (!isMuted) playTone(isIncoming = true)
-                        if (s.activeChatId != chatKey) {
-                            _state.update { cur ->
-                                val prev = cur.unreadCounts[chatKey] ?: 0
-                                cur.copy(unreadCounts = cur.unreadCounts + (chatKey to (prev + 1)))
-                            }
-                            if (!isMuted && s.notificationsEnabled) {
-                                val senderName = msg.senderProfile?.realName ?: "Xenon"
-                                val title = if (chatKey == "global") "Global Chat · $senderName" else senderName
-                                val body = msg.parsePoll()?.let { "Poll: ${it.question}" }
-                                    ?: when {
-                                        msg.mediaType?.startsWith("image/") == true -> "Sent a photo"
-                                        msg.mediaType?.startsWith("video/") == true -> "Sent a video"
-                                        msg.mediaType?.startsWith("audio/") == true -> "Sent a voice message"
-                                        else -> msg.content.ifBlank { "New message" }
-                                    }
-                                NotificationHelper.showIncomingMessage(getApplication(), chatKey, title, body)
-                            }
+        val senderId = record.optString("sender_id")
+        val known = _state.value.profiles.find { it.id == senderId }
+        val fallback = known?.let {
+            EmbeddedProfile(it.realName, it.username, it.avatarUrl, it.isAdmin, it.bio)
+        }
+        val msg = MessageItem.fromJson(record, fallback)
+        if (msg.id.isBlank()) return
+
+        val beforeState = _state.value
+        val meId = beforeState.currentUser?.id
+        val isNew = beforeState.messages.none { it.id == msg.id }
+
+        // Always add the message to state IMMEDIATELY so it can never be dropped by a network error
+        addOrIgnoreMessage(msg)
+
+        if (isNew && meId != null && msg.senderId != meId) {
+            val chatKey = if (msg.receiverId == null) "global" else msg.senderId
+            if (msg.receiverId == null || msg.receiverId == meId) {
+                if (msg.senderId !in beforeState.chatPrefs.blocked) {
+                    val isMuted = chatKey in beforeState.chatPrefs.muted
+                    if (!isMuted) playTone(isIncoming = true)
+                    if (beforeState.activeChatId != chatKey) {
+                        _state.update { cur ->
+                            val prev = cur.unreadCounts[chatKey] ?: 0
+                            cur.copy(unreadCounts = cur.unreadCounts + (chatKey to (prev + 1)))
                         }
+                        if (!isMuted && beforeState.notificationsEnabled) {
+                            val senderName = msg.senderProfile?.realName ?: "Xenon"
+                            val title = if (chatKey == "global") "Global Chat · $senderName" else senderName
+                            val body = msg.parsePoll()?.let { "Poll: ${it.question}" }
+                                ?: when {
+                                    msg.mediaType?.startsWith("image/") == true -> "Sent a photo"
+                                    msg.mediaType?.startsWith("video/") == true -> "Sent a video"
+                                    msg.mediaType?.startsWith("audio/") == true -> "Sent a voice message"
+                                    else -> msg.content.ifBlank { "New message" }
+                                }
+                            NotificationHelper.showIncomingMessage(getApplication(), chatKey, title, body)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Backfill unknown sender profile asynchronously without blocking message display
+        if (fallback == null && senderId.isNotBlank()) {
+            viewModelScope.launch {
+                runCatching {
+                    val token = ensureFreshToken() ?: return@runCatching
+                    val profile = client.fetchProfileById(token, senderId) ?: return@runCatching
+                    val embedded = EmbeddedProfile(profile.realName, profile.username, profile.avatarUrl, profile.isAdmin, profile.bio)
+                    _state.update { s ->
+                        s.copy(
+                            profiles = if (s.profiles.any { it.id == profile.id }) s.profiles else s.profiles + profile,
+                            messages = s.messages.map { if (it.id == msg.id && it.senderProfile == null) it.copy(senderProfile = embedded) else it }
+                        )
                     }
                 }
             }
@@ -1040,7 +1066,11 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
     }
 
     override fun onConnectionChanged(connected: Boolean) {
+        val wasConnected = _state.value.isRealtimeConnected
         _state.update { it.copy(isRealtimeConnected = connected) }
+        if (connected && !wasConnected && _state.value.isAuthenticated) {
+            refreshData()
+        }
     }
 
     override fun onCleared() {

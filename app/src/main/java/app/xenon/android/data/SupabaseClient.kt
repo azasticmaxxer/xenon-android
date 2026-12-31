@@ -266,16 +266,14 @@ class SupabaseClient(
 
     suspend fun fetchRecentMessages(token: String): Result<List<MessageItem>> = withContext(Dispatchers.IO) {
         runCatching {
-            val since = Instant.now().minus(30, ChronoUnit.DAYS).toString()
             val select = URLEncoder.encode("*,profiles(real_name,username,avatar_url,is_admin,bio)", "UTF-8")
-            val encSince = URLEncoder.encode(since, "UTF-8")
-            val url = "$baseUrl/rest/v1/messages?select=$select&created_at=gte.$encSince&order=created_at.asc"
+            val url = "$baseUrl/rest/v1/messages?select=$select&order=created_at.desc&limit=500"
             val req = authedRequest(url, token).get().build()
             http.newCall(req).execute().use { resp ->
                 val text = resp.body?.string().orEmpty()
                 if (!resp.isSuccessful) error("Failed loading messages: ${extractError(text)}")
                 val arr = JSONArray(text)
-                List(arr.length()) { MessageItem.fromJson(arr.getJSONObject(it)) }
+                List(arr.length()) { MessageItem.fromJson(arr.getJSONObject(it)) }.reversed()
             }
         }
     }

@@ -337,6 +337,9 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshInstallPermissionState(this)
+        if (viewModel.state.value.isAuthenticated) {
+            viewModel.refreshData()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

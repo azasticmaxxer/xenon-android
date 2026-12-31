@@ -211,6 +211,18 @@ data class VersionChangelogEntry(
 
 val XenonVersionHistory: List<VersionChangelogEntry> = listOf(
     VersionChangelogEntry(
+        version = "1.6.0",
+        date = "Dec 31, 2026",
+        title = "Incoming Message Reliability & Sync Fix",
+        fixed = listOf(
+            "Fixed incoming messages appearing in notifications but missing inside chats (insert immediately before profile lookup)",
+            "Fixed PostgREST 1000-row cap cutting off newest messages (now fetches latest 500 descending & reverses)",
+            "Fixed clearChat local-clock skew that could hide future incoming messages",
+            "Hardened ISO/Postgres timestamp parsing and kept messages sorted chronologically",
+            "Added automatic message resync on WebSocket reconnect, app resume, and chat open"
+        )
+    ),
+    VersionChangelogEntry(
         version = "1.5.0",
         date = "Dec 31, 2026",
         title = "WhatsApp UI Mask, Instagram Status & Updates Tab",
@@ -313,14 +325,27 @@ val StatusThemeColors = listOf(
 )
 
 fun parseIsoTimestamp(iso: String): Long {
-    if (iso.isBlank()) return 0L
+    val raw = iso.trim()
+    if (raw.isBlank() || raw == "null") return System.currentTimeMillis()
+    val normalized = raw.replace(' ', 'T').let { s ->
+        // Normalize "+00" or "-05" to "+00:00" / "-05:00"
+        when {
+            Regex("""[+-]\d{2}$""").containsMatchIn(s) -> "$s:00"
+            Regex("""[+-]\d{2}:\d{2}$""").containsMatchIn(s) || s.endsWith("Z", ignoreCase = true) -> s
+            else -> "${s}Z"
+        }
+    }
     return try {
-        java.time.OffsetDateTime.parse(iso).toInstant().toEpochMilli()
+        java.time.OffsetDateTime.parse(normalized).toInstant().toEpochMilli()
     } catch (_: Exception) {
         try {
-            java.time.Instant.parse(iso).toEpochMilli()
+            java.time.Instant.parse(normalized).toEpochMilli()
         } catch (_: Exception) {
-            System.currentTimeMillis()
+            try {
+                java.time.LocalDateTime.parse(raw.replace(' ', 'T')).toInstant(java.time.ZoneOffset.UTC).toEpochMilli()
+            } catch (_: Exception) {
+                System.currentTimeMillis()
+            }
         }
     }
 }

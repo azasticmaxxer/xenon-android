@@ -4,14 +4,20 @@
 
 To give every phone the best possible experience without sacrificing features, Xenon ships in **two separate, purpose-tuned release editions** compiled from the same unified codebase:
 
-## Direct APK Downloads (v1.5.0)
+## Direct APK Downloads (v1.6.0)
 
-**Both editions install and run on Android 7.0 through Android 15 (`minSdk 24`, `armeabi-v7a` + `arm64-v8a`)** — including the **Vivo Y91**! Both builds now have **100% identical features and animations**; Legacy only tunes memory/image/cache limits for older devices:
+**Both editions install and run on Android 7.0 through Android 15 (`minSdk 24`, `armeabi-v7a` + `arm64-v8a`)** — including the **Vivo Y91**! Both builds have **100% identical features and animations**; Legacy only tunes memory/image/cache limits for older devices:
 
-- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.5.0-Legacy-OldDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.5.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
-- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.5.0-Modern-NewDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.5.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
+- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.6.0-Legacy-OldDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.6.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
+- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.6.0-Modern-NewDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.6.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
 
-> **Already on `v1.3.0` or `v1.4.0`?** Open **Profile & Settings → App Updates** (or the new **Updates** tab after updating) to download and install right inside Xenon!
+> **Already on `v1.5.0`?** Open the **Updates** tab inside Xenon and tap **Check for updates** to install `v1.6.0` right from the app!
+
+### What's New in v1.6.0 (Bug Fix Release)
+- **Fixed Incoming Messages Missing Inside Chats:** Realtime messages are now inserted into state **immediately** before fetching unknown sender profiles (no more silent drops on slow/failed profile fetches).
+- **Fixed PostgREST 1000-Row Cutoff:** Now fetches the latest 500 messages descending (`order=created_at.desc&limit=500`) and reverses, so newest messages never get cut off.
+- **Fixed `clearChat` Clock Skew:** Stores the latest server message timestamp instead of the phone's local clock so future messages are never hidden when a phone clock runs ahead.
+- **Automatic Resync & Sorting:** Keeps messages strictly sorted by `createdAtMs`, hardens Postgres/ISO timestamp parsing, and automatically resyncs missed messages on WebSocket reconnect, app resume, and chat open.
 
 ### What's New in v1.5.0
 - **1:1 WhatsApp-Style UI Mask:** Exact WhatsApp Android header, bottom tabs, rounded pill search bar, filter chips (`All` / `Unread` / `Online`), chat row proportions, **vector doodle wallpaper**, speech-bubble tails, inline timestamps, vector double ticks (`SENT` / `DELIVERED` / `READ`), and floating pill composer bar.
