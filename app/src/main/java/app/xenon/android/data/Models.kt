@@ -272,6 +272,21 @@ data class VersionChangelogEntry(
 
 val XenonVersionHistory: List<VersionChangelogEntry> = listOf(
     VersionChangelogEntry(
+        version = "1.12.0",
+        date = "Dec 31, 2026",
+        title = "Full WhatsApp Animation Pack & Motion Polish",
+        added = listOf(
+            "Spring morphing FAB transitions between Chats, Status, Updates, and Settings",
+            "Bouncy filter chips (All / Unread / Online) and animated search clear button",
+            "Subtle breathing pulse animation on online indicator dots",
+            "45° rotating attachment paperclip icon when toggling the WhatsApp attachment drawer",
+            "Spring-scaling Send button with animated color & gentle arrow nudge when typing",
+            "Animated reaction count & color transitions with haptic tap feedback",
+            "Smooth slide/fade typing indicator bubble and bouncy scroll-to-bottom FAB",
+            "Upgraded full-width parallax push/pop screen transitions (FastOutSlowInEasing)"
+        )
+    ),
+    VersionChangelogEntry(
         version = "1.11.1",
         date = "Dec 31, 2026",
         title = "Screenshot Polish: Full-Bleed Icon, Slim Composer & WhatsApp Attachment Sheet",

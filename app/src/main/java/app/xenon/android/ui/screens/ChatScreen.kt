@@ -1108,25 +1108,42 @@ fun ChatScreen(
                                                 ) {
                                                     msg.reactions.forEach { (emoji, users) ->
                                                         val reactedByMe = me?.id in users
+                                                        val pillBg by animateColorAsState(
+                                                            targetValue = if (reactedByMe) c.accent else c.bgHeader,
+                                                            animationSpec = tween(180),
+                                                            label = "reactBg"
+                                                        )
                                                         Box(
                                                             modifier = Modifier
                                                                 .shadow(1.5.dp, RoundedCornerShape(999.dp), ambientColor = c.bubbleShadow, spotColor = c.bubbleShadow)
                                                                 .clip(RoundedCornerShape(999.dp))
-                                                                .background(if (reactedByMe) c.accent else c.bgHeader)
+                                                                .background(pillBg)
                                                                 .border(
                                                                     width = 1.dp,
                                                                     color = if (reactedByMe) c.bgChat else c.border,
                                                                     shape = RoundedCornerShape(999.dp)
                                                                 )
-                                                                .clickable { onToggleReaction(msg.id, emoji) }
+                                                                .clickable {
+                                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                    onToggleReaction(msg.id, emoji)
+                                                                }
                                                                 .padding(horizontal = 7.dp, vertical = 2.dp)
                                                         ) {
-                                                            Text(
-                                                                text = if (users.size > 1) "$emoji ${users.size}" else emoji,
-                                                                color = if (reactedByMe) Color.White else c.textPrimary,
-                                                                fontSize = 11.5.sp,
-                                                                fontWeight = FontWeight.Medium
-                                                            )
+                                                            AnimatedContent(
+                                                                targetState = if (users.size > 1) "$emoji ${users.size}" else emoji,
+                                                                transitionSpec = {
+                                                                    (scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(tween(120))) togetherWith
+                                                                        (scaleOut(tween(90)) + fadeOut(tween(90)))
+                                                                },
+                                                                label = "reactCount"
+                                                            ) { labelText ->
+                                                                Text(
+                                                                    text = labelText,
+                                                                    color = if (reactedByMe) Color.White else c.textPrimary,
+                                                                    fontSize = 11.5.sp,
+                                                                    fontWeight = FontWeight.Medium
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -1143,6 +1160,11 @@ fun ChatScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .animateItem(
+                                            fadeInSpec = tween(220),
+                                            fadeOutSpec = tween(160),
+                                            placementSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy)
+                                        )
                                         .padding(top = 6.dp, bottom = 2.dp),
                                     horizontalArrangement = Arrangement.Start,
                                     verticalAlignment = Alignment.Top
@@ -1168,7 +1190,7 @@ fun ChatScreen(
 
                     androidx.compose.animation.AnimatedVisibility(
                         visible = showScrollBottom,
-                        enter = scaleIn(tween(180)) + fadeIn(tween(180)),
+                        enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(180)),
                         exit = scaleOut(tween(140)) + fadeOut(tween(140)),
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
@@ -1462,6 +1484,11 @@ fun ChatScreen(
                                         }
                                         .padding(horizontal = 5.dp, vertical = 4.dp)
                                 )
+                                val attachRot by animateFloatAsState(
+                                    targetValue = if (showAttachMenu) 45f else 0f,
+                                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                    label = "attachRot"
+                                )
                                 IconButton(
                                     onClick = {
                                         showAttachMenu = !showAttachMenu
@@ -1474,7 +1501,9 @@ fun ChatScreen(
                                         Icons.Filled.AttachFile,
                                         contentDescription = "Attach",
                                         tint = if (showAttachMenu) c.accent else c.textSecondary,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .graphicsLayer { rotationZ = attachRot }
                                     )
                                 }
                             }
@@ -1490,11 +1519,20 @@ fun ChatScreen(
                                 animationSpec = tween(160),
                                 label = "sendBtnTint"
                             )
+                            val sendScale by animateFloatAsState(
+                                targetValue = if (hasText) 1.04f else 0.96f,
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                label = "sendBtnScale"
+                            )
 
                             Box(
                                 modifier = Modifier
                                     .size(42.dp)
-                                    .shadow(if (hasText) 2.dp else 0.dp, CircleShape, ambientColor = c.bubbleShadow, spotColor = c.bubbleShadow)
+                                    .graphicsLayer {
+                                        scaleX = sendScale
+                                        scaleY = sendScale
+                                    }
+                                    .shadow(if (hasText) 2.5.dp else 0.dp, CircleShape, ambientColor = c.bubbleShadow, spotColor = c.bubbleShadow)
                                     .clip(CircleShape)
                                     .background(sendBg)
                                     .clickable(enabled = hasText) {
@@ -1511,7 +1549,9 @@ fun ChatScreen(
                                     Icons.AutoMirrored.Filled.Send,
                                     contentDescription = "Send message",
                                     tint = sendTint,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .graphicsLayer { translationX = if (hasText) 1.5f else 0f }
                                 )
                             }
                         }

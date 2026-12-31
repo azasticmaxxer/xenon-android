@@ -91,15 +91,23 @@ class MainActivity : ComponentActivity() {
                                         androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180))
                                 }
                                 fromAuth && toAuth && fromChat == null && toChat != null -> {
-                                    (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(230)) { it / 3 } +
-                                        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200))) togetherWith
-                                        (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(230)) { -it / 6 } +
-                                            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180)))
+                                    (androidx.compose.animation.slideInHorizontally(
+                                        androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                                    ) { it } +
+                                        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220))) togetherWith
+                                        (androidx.compose.animation.slideOutHorizontally(
+                                            androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                                        ) { -it / 4 } +
+                                            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(190)))
                                 }
                                 fromAuth && toAuth && fromChat != null && toChat == null -> {
-                                    (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(220)) { -it / 6 } +
-                                        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200))) togetherWith
-                                        (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(220)) { it / 3 } +
+                                    (androidx.compose.animation.slideInHorizontally(
+                                        androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                                    ) { -it / 4 } +
+                                        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(210))) togetherWith
+                                        (androidx.compose.animation.slideOutHorizontally(
+                                            androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                                        ) { it } +
                                             androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180)))
                                 }
                                 else -> {

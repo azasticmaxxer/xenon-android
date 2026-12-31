@@ -1,11 +1,22 @@
 package app.xenon.android.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -278,35 +289,48 @@ fun MainScreen(
             }
         },
         floatingActionButton = {
-            if (state.activeTab == MainTab.CHATS) {
-                FloatingActionButton(
-                    onClick = onOpenNewChat,
-                    containerColor = c.accent,
-                    contentColor = Color.White,
-                    shape = RoundedCornerShape(16.dp),
-                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
-                    modifier = Modifier.size(56.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.AddComment,
-                        contentDescription = "New chat",
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            } else if (state.activeTab == MainTab.STATUS) {
-                FloatingActionButton(
-                    onClick = onOpenCreateStatus,
-                    containerColor = c.accent,
-                    contentColor = Color.White,
-                    shape = RoundedCornerShape(16.dp),
-                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
-                    modifier = Modifier.size(56.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.PhotoCamera,
-                        contentDescription = "Add story",
-                        modifier = Modifier.size(24.dp)
-                    )
+            AnimatedContent(
+                targetState = state.activeTab,
+                transitionSpec = {
+                    (scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(180))) togetherWith
+                        (scaleOut(tween(130)) + fadeOut(tween(110)))
+                },
+                label = "fabMorph"
+            ) { tab ->
+                when (tab) {
+                    MainTab.CHATS -> {
+                        FloatingActionButton(
+                            onClick = onOpenNewChat,
+                            containerColor = c.accent,
+                            contentColor = Color.White,
+                            shape = RoundedCornerShape(16.dp),
+                            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
+                            modifier = Modifier.size(56.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AddComment,
+                                contentDescription = "New chat",
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                    MainTab.STATUS -> {
+                        FloatingActionButton(
+                            onClick = onOpenCreateStatus,
+                            containerColor = c.accent,
+                            contentColor = Color.White,
+                            shape = RoundedCornerShape(16.dp),
+                            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
+                            modifier = Modifier.size(56.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.PhotoCamera,
+                                contentDescription = "Add story",
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                    else -> Spacer(Modifier.size(0.dp))
                 }
             }
         },
@@ -429,7 +453,11 @@ fun MainScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                 }
-                                if (state.searchQuery.isNotEmpty()) {
+                                AnimatedVisibility(
+                                    visible = state.searchQuery.isNotEmpty(),
+                                    enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(tween(140)),
+                                    exit = scaleOut(tween(120)) + fadeOut(tween(100))
+                                ) {
                                     Icon(
                                         Icons.Filled.Close,
                                         contentDescription = "Clear search",
@@ -464,8 +492,17 @@ fun MainScreen(
                                         animationSpec = tween(180),
                                         label = "pillTxt"
                                     )
+                                    val pillScale by animateFloatAsState(
+                                        targetValue = if (selected) 1.04f else 1f,
+                                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                        label = "pillScale"
+                                    )
                                     Box(
                                         modifier = Modifier
+                                            .graphicsLayer {
+                                                scaleX = pillScale
+                                                scaleY = pillScale
+                                            }
                                             .clip(RoundedCornerShape(999.dp))
                                             .background(pillBg)
                                             .clickable { onSelectFilter(filter) }

@@ -343,10 +343,24 @@ fun UserAvatar(
         }
 
         if (showOnlineDot) {
+            val dotPulse = rememberInfiniteTransition(label = "onlineDot")
+            val dotScale by dotPulse.animateFloat(
+                initialValue = 0.92f,
+                targetValue = 1.10f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "onlineDotScale"
+            )
             Box(
                 modifier = Modifier
                     .size((size * 0.27f).coerceAtLeast(10.dp))
                     .align(Alignment.BottomEnd)
+                    .graphicsLayer {
+                        scaleX = dotScale
+                        scaleY = dotScale
+                    }
                     .clip(CircleShape)
                     .background(c.bgPanel)
                     .padding(1.8.dp)
