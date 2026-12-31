@@ -271,15 +271,6 @@ fun MainScreen(
                                         onClick = { menuExpanded = false; onOpenAdmin() }
                                     )
                                 }
-                                DropdownMenuItem(
-                                    text = { Text("Check updates", color = c.textPrimary) },
-                                    onClick = { menuExpanded = false; onSelectTab(MainTab.UPDATES); onCheckUpdates() }
-                                )
-                                HorizontalDivider(color = c.border, thickness = 0.5.dp)
-                                DropdownMenuItem(
-                                    text = { Text("Settings", color = c.textPrimary) },
-                                    onClick = { menuExpanded = false; onOpenSettings() }
-                                )
                             }
                         }
                     }

@@ -39,8 +39,8 @@ android {
         create("legacy") {
             dimension = "deviceTier"
             minSdk = 24
-            versionCode = 25
-            versionName = "1.11.0-legacy"
+            versionCode = 27
+            versionName = "1.11.1-legacy"
             ndk {
                 abiFilters += listOf("armeabi-v7a", "arm64-v8a")
             }
@@ -60,8 +60,8 @@ android {
         create("modern") {
             dimension = "deviceTier"
             minSdk = 24
-            versionCode = 26
-            versionName = "1.11.0-modern"
+            versionCode = 28
+            versionName = "1.11.1-modern"
             ndk {
                 abiFilters += listOf("armeabi-v7a", "arm64-v8a")
             }

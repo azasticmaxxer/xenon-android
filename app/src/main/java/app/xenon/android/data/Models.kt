@@ -272,6 +272,19 @@ data class VersionChangelogEntry(
 
 val XenonVersionHistory: List<VersionChangelogEntry> = listOf(
     VersionChangelogEntry(
+        version = "1.11.1",
+        date = "Dec 31, 2026",
+        title = "Screenshot Polish: Full-Bleed Icon, Slim Composer & WhatsApp Attachment Sheet",
+        removed = listOf(
+            "Duplicate Settings and Check updates entries from the top-right 3-dot overflow menu"
+        ),
+        fixed = listOf(
+            "Launcher icon now fills the entire circle/squircle edge-to-edge with full-bleed mipmaps and Android adaptive icon XMLs (#0A101E background)",
+            "Slimmed down the message composer bar height and bottom padding to match WhatsApp proportions",
+            "Moved the attachment drawer below the composer bar with a drag handle and modern WhatsApp 2-row rounded-pill outline chips"
+        )
+    ),
+    VersionChangelogEntry(
         version = "1.11.0",
         date = "Dec 31, 2026",
         title = "New App Icon, Formal Google Chat Experience & Settings Tab",

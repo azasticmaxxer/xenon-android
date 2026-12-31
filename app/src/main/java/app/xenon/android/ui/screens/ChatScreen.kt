@@ -1244,58 +1244,6 @@ fun ChatScreen(
                             }
                         }
 
-                        // Animated Attach panel
-                        AnimatedVisibility(
-                            visible = showAttachMenu,
-                            enter = expandVertically(tween(200)) + fadeIn(tween(180)),
-                            exit = shrinkVertically(tween(160)) + fadeOut(tween(140))
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                                    .shadow(3.dp, RoundedCornerShape(16.dp), ambientColor = c.bubbleShadow, spotColor = c.bubbleShadow)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(c.bgHeader)
-                                    .padding(horizontal = 8.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceEvenly
-                            ) {
-                                AttachChip("Photos", Icons.Filled.Image, Color(0xFF8B5CF6)) {
-                                    showAttachMenu = false
-                                    imagePicker.launch("image/*")
-                                }
-                                AttachChip("Videos", Icons.Filled.Videocam, Color(0xFFEC4899)) {
-                                    showAttachMenu = false
-                                    videoPicker.launch("video/*")
-                                }
-                                AttachChip("Camera", Icons.Filled.PhotoCamera, Color(0xFFF43F5E)) {
-                                    showAttachMenu = false
-                                    val ok = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-                                    if (ok) {
-                                        val dir = File(context.cacheDir, "camera").apply { mkdirs() }
-                                        val file = File(dir, "camera_${System.currentTimeMillis()}.jpg")
-                                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                                        cameraUriRef = uri
-                                        cameraLauncher.launch(uri)
-                                    } else {
-                                        cameraPermLauncher.launch(Manifest.permission.CAMERA)
-                                    }
-                                }
-                                AttachChip("Audio", Icons.Filled.Headphones, Color(0xFFF59E0B)) {
-                                    showAttachMenu = false
-                                    audioPicker.launch("audio/*")
-                                }
-                                AttachChip("Doc", Icons.AutoMirrored.Filled.InsertDriveFile, Color(0xFF3B82F6)) {
-                                    showAttachMenu = false
-                                    docPicker.launch(arrayOf("*/*"))
-                                }
-                                AttachChip("Poll", Icons.Filled.Poll, Color(0xFF00A884)) {
-                                    showAttachMenu = false
-                                    onOpenPollDialog()
-                                }
-                            }
-                        }
-
                         // Animated Emoji & Stickers panel
                         AnimatedVisibility(
                             visible = showEmojiPicker,
@@ -1446,21 +1394,22 @@ fun ChatScreen(
                             }
                         }
 
-                        // WhatsApp-style floating pill composer bar
+                        // Slim WhatsApp-style floating pill composer bar
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 7.dp, vertical = 6.dp),
+                                .padding(horizontal = 6.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.Bottom,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .shadow(1.5.dp, RoundedCornerShape(24.dp), ambientColor = c.bubbleShadow, spotColor = c.bubbleShadow)
-                                    .clip(RoundedCornerShape(24.dp))
+                                    .heightIn(min = 42.dp)
+                                    .shadow(1.dp, RoundedCornerShape(22.dp), ambientColor = c.bubbleShadow, spotColor = c.bubbleShadow)
+                                    .clip(RoundedCornerShape(22.dp))
                                     .background(if (c.isDark) c.bgHeader else Color.White)
-                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 IconButton(
@@ -1469,19 +1418,19 @@ fun ChatScreen(
                                         showAttachMenu = false
                                         showGifPicker = false
                                     },
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(34.dp)
                                 ) {
                                     Icon(
                                         Icons.Filled.EmojiEmotions,
                                         contentDescription = "Emoji",
                                         tint = if (showEmojiPicker) c.accent else c.textSecondary,
-                                        modifier = Modifier.size(22.dp)
+                                        modifier = Modifier.size(21.dp)
                                     )
                                 }
-                                Box(modifier = Modifier.weight(1f).padding(vertical = 7.dp)) {
+                                Box(modifier = Modifier.weight(1f).padding(vertical = 4.dp)) {
                                     if (draft.isEmpty()) {
                                         Text(
-                                            text = "Type a message",
+                                            text = "Message",
                                             color = c.textMuted,
                                             fontSize = 15.sp
                                         )
@@ -1502,7 +1451,7 @@ fun ChatScreen(
                                 Text(
                                     text = "GIF",
                                     color = if (showGifPicker) c.accent else c.textMuted,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
@@ -1511,7 +1460,7 @@ fun ChatScreen(
                                             showEmojiPicker = false
                                             showAttachMenu = false
                                         }
-                                        .padding(horizontal = 6.dp, vertical = 6.dp)
+                                        .padding(horizontal = 5.dp, vertical = 4.dp)
                                 )
                                 IconButton(
                                     onClick = {
@@ -1519,7 +1468,7 @@ fun ChatScreen(
                                         showEmojiPicker = false
                                         showGifPicker = false
                                     },
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(34.dp)
                                 ) {
                                     Icon(
                                         Icons.Filled.AttachFile,
@@ -1544,7 +1493,7 @@ fun ChatScreen(
 
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(42.dp)
                                     .shadow(if (hasText) 2.dp else 0.dp, CircleShape, ambientColor = c.bubbleShadow, spotColor = c.bubbleShadow)
                                     .clip(CircleShape)
                                     .background(sendBg)
@@ -1562,8 +1511,76 @@ fun ChatScreen(
                                     Icons.AutoMirrored.Filled.Send,
                                     contentDescription = "Send message",
                                     tint = sendTint,
-                                    modifier = Modifier.size(19.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
+                            }
+                        }
+
+                        // Modern WhatsApp-style attachment drawer BELOW composer bar
+                        AnimatedVisibility(
+                            visible = showAttachMenu,
+                            enter = expandVertically(tween(220)) + fadeIn(tween(180)),
+                            exit = shrinkVertically(tween(170)) + fadeOut(tween(140))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(if (c.isDark) Color(0xFF0B141A) else Color(0xFFF7F8FA))
+                                    .padding(top = 8.dp, bottom = 14.dp, start = 14.dp, end = 14.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                // Subtle centered drag handle
+                                Box(
+                                    modifier = Modifier
+                                        .width(36.dp)
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(c.textMuted.copy(alpha = 0.45f))
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                ) {
+                                    AttachChip("Gallery", Icons.Filled.Image, Color(0xFF007BFC)) {
+                                        showAttachMenu = false
+                                        imagePicker.launch("image/*")
+                                    }
+                                    AttachChip("Camera", Icons.Filled.PhotoCamera, Color(0xFFFE2E74)) {
+                                        showAttachMenu = false
+                                        val ok = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                                        if (ok) {
+                                            val dir = File(context.cacheDir, "camera").apply { mkdirs() }
+                                            val file = File(dir, "camera_${System.currentTimeMillis()}.jpg")
+                                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                            cameraUriRef = uri
+                                            cameraLauncher.launch(uri)
+                                        } else {
+                                            cameraPermLauncher.launch(Manifest.permission.CAMERA)
+                                        }
+                                    }
+                                    AttachChip("Videos", Icons.Filled.Videocam, Color(0xFF10B981)) {
+                                        showAttachMenu = false
+                                        videoPicker.launch("video/*")
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                ) {
+                                    AttachChip("Document", Icons.AutoMirrored.Filled.InsertDriveFile, Color(0xFF7F66FF)) {
+                                        showAttachMenu = false
+                                        docPicker.launch(arrayOf("*/*"))
+                                    }
+                                    AttachChip("Poll", Icons.Filled.Poll, Color(0xFFFFBC38)) {
+                                        showAttachMenu = false
+                                        onOpenPollDialog()
+                                    }
+                                    AttachChip("Audio", Icons.Filled.Headphones, Color(0xFFF97316)) {
+                                        showAttachMenu = false
+                                        audioPicker.launch("audio/*")
+                                    }
+                                }
                             }
                         }
                     }
@@ -1762,18 +1779,24 @@ private fun AttachChip(label: String, icon: androidx.compose.ui.graphics.vector.
     val c = LocalXenonColors.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 2.dp)
+        modifier = Modifier
+            .width(86.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(tint.copy(alpha = 0.16f)),
+                .width(74.dp)
+                .height(42.dp)
+                .clip(RoundedCornerShape(21.dp))
+                .background(if (c.isDark) Color(0xFF151E24) else Color.White)
+                .border(1.dp, if (c.isDark) Color(0xFF28343C) else Color(0xFFDADFE4), RoundedCornerShape(21.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(21.dp))
+            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
         }
-        Spacer(Modifier.height(4.dp))
-        Text(label, color = c.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(5.dp))
+        Text(label, color = c.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Normal)
     }
 }

@@ -2,4 +2,5 @@
     <color name="xenon_bg_dark">#111B21</color>
     <color name="xenon_header_dark">#202C33</color>
     <color name="xenon_accent">#00A884</color>
+    <color name="ic_launcher_background">#0A101E</color>
 </resources>
