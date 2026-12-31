@@ -6,9 +6,9 @@ To give every phone the best possible experience without sacrificing features, X
 
 ## Direct APK Downloads (v1.9.0)
 
-**Both editions install and run on Android 7.0 through Android 15 (`minSdk 24`, `armeabi-v7a` + `arm64-v8a`)** — including the **Vivo Y91**! Both builds have **100% identical features and animations**; Legacy only tunes memory/image/cache limits for older devices:
+**Both editions install and run on Android 7.0 through Android 15 (`minSdk 24`, `armeabi-v7a` + `arm64-v8a`)**! Both builds have **100% identical features and animations**; Legacy only tunes memory/image/cache limits for older devices:
 
-- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.9.0-Legacy-OldDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.9.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
+- **Legacy Edition (Optimized for Older / Low-RAM Devices):** [Download `Xenon-v1.9.0-Legacy-OldDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.9.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
 - **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.9.0-Modern-NewDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.9.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
 
 > **Already on `v1.5.0–v1.8.0`?** Open the **Updates** tab inside Xenon and tap **Check for updates** to install `v1.9.0` right from the app!
@@ -19,7 +19,7 @@ To give every phone the best possible experience without sacrificing features, X
 - **Avatar Upload Spinner & Error Toasts:** Shows a progress spinner directly on the profile avatar inside Settings during PFP uploads and surfaces any `insertMessage` failure as a toast.
 
 ### What's New in v1.8.0 (Critical Visual Fix)
-- **Fixed Invisible Sent & Received Message Bubbles:** Replaced the non-convex `Outline.Generic` bubble shape (which caused Android 8.1 / Vivo Y91 HWUI to silently drop every first-in-group bubble!) with a convex `RoundedCornerShape` + crisp sibling `Canvas` speech-bubble tail—same exact WhatsApp look, 100% visible on every Android version.
+- **Fixed Invisible Sent & Received Message Bubbles:** Replaced the non-convex `Outline.Generic` bubble shape (which caused Android 8.1 HWUI to silently drop every first-in-group bubble!) with a convex `RoundedCornerShape` + crisp sibling `Canvas` speech-bubble tail—same exact WhatsApp look, 100% visible on every Android version.
 - **Fixed Zalgo / Excessive Unicode Names Overflowing:** Added `sanitizeDisplayName()` to strip stacked Unicode combining marks & zero-width/bidi abuse characters from display names, usernames, and bios so names stay crisp, single-line, and contained inside chat rows, headers, stories, and quoted replies.
 - **Fixed Typing Indicator Bubble:** Updated the 3-dot animated typing bubble to use the same convex-safe shape + tail.
 
@@ -27,7 +27,7 @@ To give every phone the best possible experience without sacrificing features, X
 - **Race-Free Message Merging:** `refreshData()` merges server messages with realtime messages by ID instead of overwriting in-flight messages.
 - **Forced JWT Refresh on 401 + Fallback Query:** Retries with a fresh token on expired JWT instead of failing silently, and falls back to plain `select=*` if the embedded `profiles(...)` join fails.
 - **Auto-Healing `clearedAt` + Unhide Button:** Automatically clears already-saved future `clearedAt` timestamps from older builds and shows a **"Show hidden messages"** button if a chat filter ever hides real messages.
-- **15-Second Background Catch-Up Sync:** Periodically syncs while authenticated so dropped cellular/Wi-Fi WebSocket frames on phones like the Vivo Y91 never leave chats missing messages.
+- **15-Second Background Catch-Up Sync:** Periodically syncs while authenticated so dropped cellular/Wi-Fi WebSocket frames on older Android devices never leave chats missing messages.
 - **Instant Scroll & Sync Error Banner:** Scrolls straight to the bottom on chat open, displays a retry bar on network errors, and guards against huge Zalgo display names.
 
 ### What's New in v1.6.0 (Bug Fix Release)
@@ -91,7 +91,7 @@ Active development is underway! **New updates, performance improvements, and fea
 | --- | --- | --- |
 | **Supported Android Versions** | Android **7.0–15** (`minSdk 24`, `targetSdk 35`) | Android **7.0–15** (`minSdk 24`, `targetSdk 35`) |
 | **CPU Architectures** | `armeabi-v7a` (32-bit) + `arm64-v8a` (64-bit) | `armeabi-v7a` (32-bit) + `arm64-v8a` (64-bit) |
-| **Optimized For** | Older & budget phones (e.g., Vivo Y91/Y91i, Redmi 7A/8A, 2–3 GB RAM, eMMC 5.1) | Mid-range & flagship phones (Android 10+, 4–16 GB RAM, UFS storage, 90/120 Hz OLED) |
+| **Optimized For** | Older & budget phones (e.g., 2–3 GB RAM, eMMC 5.1) | Mid-range & flagship phones (Android 10+, 4–16 GB RAM, UFS storage, 90/120 Hz OLED) |
 | **Image Decoding** | `RGB_565` (half bitmap RAM), no fade jank | Full `ARGB_8888`, smooth crossfade |
 | **Image Upload Cap** | `1024px`, JPEG quality `74` (avatars `320px`) | `1600px`, JPEG quality `85` (avatars `512px`) |
 | **Coil Memory / Disk Cache** | `12%` heap / `40 MB` disk | `25%` heap / `150 MB` disk |

@@ -485,7 +485,7 @@ class SupabaseClient(
 
     /**
      * Copies a content:// URI into a temporary local file in a single stream pass
-     * so low-RAM devices (e.g. Vivo Y91) never hit double-open URI failures or
+     * so low-RAM devices (e.g. Android 7–9) never hit double-open URI failures or
      * unknown-length chunked transfer rejections from Supabase Storage.
      */
     fun copyUriToTempFile(

@@ -814,13 +814,13 @@ fun ChatScreen(
                                         val bubbleShape = remember(isMine, isFirstInGroup) {
                                             if (isFirstInGroup) {
                                                 RoundedCornerShape(
-                                                    topStart = if (!isMine) 0.dp else 10.dp,
-                                                    topEnd = if (isMine) 0.dp else 10.dp,
-                                                    bottomStart = 10.dp,
-                                                    bottomEnd = 10.dp
+                                                    topStart = if (!isMine) 2.dp else 16.dp,
+                                                    topEnd = if (isMine) 2.dp else 16.dp,
+                                                    bottomStart = 16.dp,
+                                                    bottomEnd = 16.dp
                                                 )
                                             } else {
-                                                RoundedCornerShape(10.dp)
+                                                RoundedCornerShape(16.dp)
                                             }
                                         }
                                         val bubbleColor = if (isMine) c.bubbleOut else c.bubbleIn
@@ -1171,7 +1171,7 @@ fun ChatScreen(
                                 ) {
                                     if (isGlobal) Spacer(Modifier.width(32.dp))
                                     val typingShape = remember {
-                                        RoundedCornerShape(topStart = 0.dp, topEnd = 10.dp, bottomStart = 10.dp, bottomEnd = 10.dp)
+                                        RoundedCornerShape(topStart = 2.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
                                     }
                                     WhatsAppBubbleTail(isMine = false, color = c.bubbleIn)
                                     Box(
@@ -1428,8 +1428,8 @@ fun ChatScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 42.dp)
-                                    .shadow(1.dp, RoundedCornerShape(22.dp), ambientColor = c.bubbleShadow, spotColor = c.bubbleShadow)
-                                    .clip(RoundedCornerShape(22.dp))
+                                    .shadow(1.dp, RoundedCornerShape(26.dp), ambientColor = c.bubbleShadow, spotColor = c.bubbleShadow)
+                                    .clip(RoundedCornerShape(26.dp))
                                     .background(if (c.isDark) c.bgHeader else Color.White)
                                     .padding(horizontal = 4.dp, vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically

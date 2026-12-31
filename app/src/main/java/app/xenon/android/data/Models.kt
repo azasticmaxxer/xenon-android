@@ -272,6 +272,16 @@ data class VersionChangelogEntry(
 
 val XenonVersionHistory: List<VersionChangelogEntry> = listOf(
     VersionChangelogEntry(
+        version = "1.12.1",
+        date = "Dec 31, 2026",
+        title = "Curvier WhatsApp Bubbles & Restored App Icon",
+        fixed = listOf(
+            "Restored the original v1.11.0 app icon without the extra adaptive border resize",
+            "Made message bubbles and typing indicator noticeably curvier (16dp corners) and rounded the composer pill box (26dp) for a smoother WhatsApp feel",
+            "Cleaned up repository descriptions, docs, and release notes"
+        )
+    ),
+    VersionChangelogEntry(
         version = "1.12.0",
         date = "Dec 31, 2026",
         title = "Full WhatsApp Animation Pack & Motion Polish",
@@ -346,7 +356,7 @@ val XenonVersionHistory: List<VersionChangelogEntry> = listOf(
             "Loading spinner on profile avatar inside Settings while uploading a new profile photo"
         ),
         fixed = listOf(
-            "Single-pass local temp file copy for picked images, videos, documents, and PFPs (fixes double-open URI failures on Android 7–9 / Vivo Y91)",
+            "Single-pass local temp file copy for picked images, videos, documents, and PFPs (fixes double-open URI failures on Android 7–9 devices)",
             "Exact Content-Length uploads to Supabase Storage (eliminates unknown-length chunked transfer rejections for videos)",
             "ARGB_8888 decode fallback + raw file upload fallback if RGB_565 image compression fails",
             "Automatic JWT refresh & retry on HTTP 401 across all media/PFP uploads, plus visible error toasts on message insert failure"
@@ -357,7 +367,7 @@ val XenonVersionHistory: List<VersionChangelogEntry> = listOf(
         date = "Dec 31, 2026",
         title = "Invisible Message Bubble & Zalgo Name Fix",
         fixed = listOf(
-            "Fixed first-in-group messages (both sent and received) rendering invisible on Android 7–9 / Vivo Y91 by replacing non-convex Outline.Generic bubble clip/shadow with convex RoundedCornerShape + sibling Canvas tail",
+            "Fixed first-in-group messages (both sent and received) rendering invisible on Android 7–9 devices by replacing non-convex Outline.Generic bubble clip/shadow with convex RoundedCornerShape + sibling Canvas tail",
             "Fixed animated 3-dot typing bubble using the same convex-safe shape + tail",
             "Sanitized Zalgo / excessive Unicode combining marks from display names, usernames, and bios so names stay cleanly inside profile rows, headers, and quoted replies"
         )
@@ -469,7 +479,7 @@ val XenonVersionHistory: List<VersionChangelogEntry> = listOf(
         title = "Universal Android 7–15 Compatibility",
         fixed = listOf(
             "Enabled minSdk 24 and both armeabi-v7a + arm64-v8a on Modern Edition",
-            "Fixed Modern Edition install failure on Vivo Y91 (Android 8.1)"
+            "Fixed Modern Edition install failure on older Android 8.1 devices"
         )
     ),
     VersionChangelogEntry(

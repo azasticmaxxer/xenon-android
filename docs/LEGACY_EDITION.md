@@ -11,7 +11,7 @@
 
 ## Overview
 
-Xenon Legacy Edition is a dedicated, memory-conscious, R8-shrunk native Android build of **Xenon** tuned specifically for older and entry-level smartphones—such as the **Vivo Y91 / Y91i**, **Vivo Y90**, **Redmi 7A / 8A**, **Realme C2 / C3**, **Samsung Galaxy J-series / M01**, and similar devices powered by **2 GB to 3 GB of LPDDR3/LPDDR4 RAM**, **16 GB to 32 GB of eMMC 5.1 flash storage**, and **entry-level octa-core Cortex-A53 chipsets** (MediaTek Helio P22/A22, Qualcomm Snapdragon 425/439, etc.). Both **Legacy** and **Modern** editions install and run on **all Android 7.0–15 devices** (`armeabi-v7a` + `arm64-v8a`); this build simply prioritizes low RAM, small storage footprint, and smooth frame pacing on older hardware.
+Xenon Legacy Edition is a dedicated, memory-conscious, R8-shrunk native Android build of **Xenon** tuned specifically for older and entry-level smartphones—such as **Redmi 7A / 8A**, **Realme C2 / C3**, **Samsung Galaxy J-series / M01**, and similar devices powered by **2 GB to 3 GB of LPDDR3/LPDDR4 RAM**, **16 GB to 32 GB of eMMC 5.1 flash storage**, and **entry-level octa-core Cortex-A53 chipsets** (MediaTek Helio P22/A22, Qualcomm Snapdragon 425/439, etc.). Both **Legacy** and **Modern** editions install and run on **all Android 7.0–15 devices** (`armeabi-v7a` + `arm64-v8a`); this build simply prioritizes low RAM, small storage footprint, and smooth frame pacing on older hardware.
 
 Many modern chat apps either refuse to install on older Android versions or quickly become sluggish, drain battery, and crash with `OutOfMemoryError` when loading photos, animated GIFs, or video attachments. Rather than stripping down features or serving a degraded web wrapper, **Xenon Legacy Edition keeps 100% of Xenon's full native feature set** while tuning every layer of memory management, image decoding, rendering, storage footprint, and network reconnection specifically for constrained hardware.
 
@@ -20,7 +20,7 @@ Many modern chat apps either refuse to install on older Android versions or quic
 ## What Makes Legacy Edition Different
 
 ### 1. Universal Compatibility (`minSdk 24` + Core Library Desugaring)
-Both Legacy and Modern editions share a universal **Android 7.0 (API 24)** baseline with **Android Core Library Desugaring (`desugar_jdk_libs`)** so modern `java.time` timestamp parsing for Supabase ISO-8601 dates runs natively and reliably on Android 7.0, 7.1, 8.0, 8.1 (like the Vivo Y91 on Funtouch OS 4.5), 9.0, and up through Android 15. Both `armeabi-v7a` and `arm64-v8a` native libraries are packaged while emulator-only `x86` and `x86_64` binaries are stripped to conserve precious internal storage.
+Both Legacy and Modern editions share a universal **Android 7.0 (API 24)** baseline with **Android Core Library Desugaring (`desugar_jdk_libs`)** so modern `java.time` timestamp parsing for Supabase ISO-8601 dates runs natively and reliably on Android 7.0, 7.1, 8.0, 8.1, 9.0, and up through Android 15. Both `armeabi-v7a` and `arm64-v8a` native libraries are packaged while emulator-only `x86` and `x86_64` binaries are stripped to conserve precious internal storage.
 
 ### 2. Half-RAM Image Decoding (`RGB_565` & Tight Cache Caps)
 On a 2 GB RAM phone where the operating system, Funtouch/MIUI launcher, and Google Play Services already occupy over half the available memory, default image caching can quickly starve an app. Legacy Edition tunes Coil's `ImageLoader` specifically for small heaps:
@@ -70,7 +70,7 @@ Every single feature from the Xenon web app and Modern Edition is included witho
 2. **Fresh install:** Download **`Xenon-v1.4.0-Legacy-OldDevices.apk`** on your Android device, tap to install, and allow **Install unknown apps** if prompted.
 3. Launch **Xenon**, pick a **username + password**, and tap **Continue**.
 
-If you are installing on a **Vivo / Funtouch OS** device and want uninterrupted real-time messages while Xenon is open or recently switched away, check **Settings → Battery → High background power consumption** and allow Xenon if needed.
+If you are installing on an older Android device and want uninterrupted real-time messages while Xenon is open or recently switched away, check **Settings → Battery → High background power consumption** and allow Xenon if needed.
 
 ---
 

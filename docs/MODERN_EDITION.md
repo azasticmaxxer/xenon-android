@@ -11,7 +11,7 @@
 
 ## Overview
 
-Xenon Modern Edition is the high-fidelity native Android release of **Xenon**, tuned specifically for newer smartphones running **Android 10, 11, 12, 13, 14, or 15** with **4 GB to 16 GB of RAM**, fast **UFS 2.2/3.1/4.0 storage**, high-resolution **1080p/1440p OLED or AMOLED displays**, and **90 Hz / 120 Hz adaptive refresh rates** — while still **installing and running on ALL Android 7.0+ phones (`armeabi-v7a` + `arm64-v8a`), including older devices like the Vivo Y91!**
+Xenon Modern Edition is the high-fidelity native Android release of **Xenon**, tuned specifically for newer smartphones running **Android 10, 11, 12, 13, 14, or 15** with **4 GB to 16 GB of RAM**, fast **UFS 2.2/3.1/4.0 storage**, high-resolution **1080p/1440p OLED or AMOLED displays**, and **90 Hz / 120 Hz adaptive refresh rates** — while still **installing and running on ALL Android 7.0+ phones (`armeabi-v7a` + `arm64-v8a`)!**
 
 Because this edition lifts the conservative memory caps used on the Legacy build, it delivers **higher visual fidelity**, **larger instant-load media caches**, **sharper image uploads**, and **faster real-time responsiveness**—while staying 100% feature-identical and protocol-compatible with both Xenon Legacy Edition and the Xenon web app.
 
@@ -20,7 +20,7 @@ Because this edition lifts the conservative memory caps used on the Legacy build
 ## What Makes Modern Edition Different
 
 ### 1. Universal Compatibility, Tuned for Modern Android (`minSdk 24`, Optimized for Android 10+)
-Starting with **v1.0.1**, Modern Edition supports **Android 7.0 through Android 15** with both **`armeabi-v7a` and `arm64-v8a`** native libraries (so it installs cleanly even on older 32-bit/Android 8.1 phones like the Vivo Y91!), while optimizing its runtime pipeline for modern hardware:
+Starting with **v1.0.1**, Modern Edition supports **Android 7.0 through Android 15** with both **`armeabi-v7a` and `arm64-v8a`** native libraries (so it installs cleanly on both 32-bit and 64-bit Android 7.0+ phones!), while optimizing its runtime pipeline for modern hardware:
 - **Adaptive GIF & Image Decoding:** Uses Android's hardware-accelerated `ImageDecoder` automatically on Android 9+ (with seamless `GifDecoder` fallback on Android 7.0–8.1)—producing crisp detail and fluid animated GIF playback inside chat bubbles and the GIPHY picker.
 - **Native Scoped Storage & Edge-to-Edge Polish:** Integrates seamlessly with Android 10–15 gesture navigation bars, `enableEdgeToEdge()`, dynamic keyboard resizing (`imePadding()`), and Android 15 system bar handling.
 - **R8 Minification & Resource Shrinking:** Just like the Legacy Edition, Modern Edition compiles as a fully minified, resource-shrunk, signed release build—eliminating debug slot-table checks, unused icons, and dead code for instant cold launches.
@@ -76,7 +76,7 @@ Both `Legacy` and `Modern` APKs share the exact same package name (`app.xenon.an
 
 ## Who Should Choose Modern vs. Legacy?
 
-Both editions now run on **every Android 7.0–15 phone** (`armeabi-v7a` + `arm64-v8a`), including the **Vivo Y91**. Pick **Modern Edition** for sharper `ARGB_8888` visuals, higher-resolution photo uploads, and larger media caches (best on **Android 10+ / 4 GB+ RAM**). Pick **Legacy Edition** if you want the lightest possible RAM usage, smaller cache footprint, and snappiest frame pacing on older **2–3 GB RAM** phones (like the **Vivo Y91/Y91i**).
+Both editions now run on **every Android 7.0–15 phone** (`armeabi-v7a` + `arm64-v8a`). Pick **Modern Edition** for sharper `ARGB_8888` visuals, higher-resolution photo uploads, and larger media caches (best on **Android 10+ / 4 GB+ RAM**). Pick **Legacy Edition** if you want the lightest possible RAM usage, smaller cache footprint, and snappiest frame pacing on older **2–3 GB RAM** phones.
 
 ---
 

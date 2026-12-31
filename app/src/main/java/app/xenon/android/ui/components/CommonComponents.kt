@@ -137,7 +137,7 @@ class WhatsAppBubbleShape(
 
 /**
  * Tiny sibling speech-bubble tail triangle rendered cleanly alongside a convex
- * RoundedCornerShape so Android 7–9 HWUI (e.g. Vivo Y91) never drops the bubble.
+ * RoundedCornerShape so Android 7–9 HWUI (e.g. Android 8.1) never drops the bubble.
  */
 @Composable
 fun WhatsAppBubbleTail(
