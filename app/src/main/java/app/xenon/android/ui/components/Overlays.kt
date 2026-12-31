@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -81,92 +82,104 @@ fun MessageActionsSheet(
         onDismissRequest = onDismiss,
         containerColor = c.bgHeader,
         contentColor = c.textPrimary,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        dragHandle = null
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 22.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 22.dp)) {
             if (!isPoll) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                        .shadow(4.dp, RoundedCornerShape(999.dp))
                         .clip(RoundedCornerShape(999.dp))
-                        .background(c.bgInput)
-                        .border(0.75.dp, c.border, RoundedCornerShape(999.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .background(if (c.isDark) Color(0xFF1F272A) else Color.White)
+                        .border(0.5.dp, c.border, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf("👍", "❤️", "😂", "😮", "😢", "🙏").forEach { emoji ->
+                    listOf("👍", "❤️", "😂", "😮", "😢", "🙏", "🎉").forEach { emoji ->
                         Text(
                             text = emoji,
-                            fontSize = 24.sp,
+                            fontSize = 23.sp,
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .clickable { onReact(emoji); onDismiss() }
-                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                                .padding(horizontal = 5.dp, vertical = 3.dp)
                         )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(c.border)
+                            .clickable { onReact("🔥"); onDismiss() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = "More", tint = c.textPrimary, modifier = Modifier.size(18.dp))
                     }
                 }
             }
 
-            // Formal message preview card
-            if (message.content.isNotBlank()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(c.bgInput.copy(alpha = 0.7f))
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = if (isMine) "You" else (message.senderProfile?.realName ?: "Message"),
-                        color = c.accent,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = message.parsePoll()?.question ?: message.content,
-                        color = c.textPrimary,
-                        fontSize = 13.sp,
-                        maxLines = 2,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "Sent $sentTimeLabel" + if (reactionCount > 0) " · $reactionCount reaction(s)" else "",
-                        color = c.textMuted,
-                        fontSize = 10.5.sp
-                    )
+            // WhatsApp Screenshot 4 horizontal quick-action toolbar
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                QuickActionIcon(Icons.AutoMirrored.Filled.Reply, "Reply", c.textPrimary) { onReply(); onDismiss() }
+                QuickActionIcon(Icons.AutoMirrored.Filled.Forward, "Forward", c.textPrimary) { onForward(); onDismiss() }
+                QuickActionIcon(Icons.Filled.ContentCopy, "Copy", c.textPrimary) {
+                    clipboard.setText(AnnotatedString(message.content))
+                    onCopied()
+                    onDismiss()
                 }
-            } else {
-                Text(
-                    text = "Sent $sentTimeLabel" + if (reactionCount > 0) " · $reactionCount reaction(s)" else "",
-                    color = c.textMuted,
-                    fontSize = 11.5.sp,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-                )
+                QuickActionIcon(Icons.Filled.PushPin, if (isPinnedInChat) "Unpin" else "Pin", if (isPinnedInChat) c.accent else c.textPrimary) {
+                    onTogglePinInChat(); onDismiss()
+                }
+                QuickActionIcon(Icons.Filled.Star, if (isStarred) "Unstar" else "Star", if (isStarred) c.accent else c.textPrimary) {
+                    onToggleStar(); onDismiss()
+                }
+                if (isMine && !isPoll && message.mediaUrl.isNullOrBlank()) {
+                    QuickActionIcon(Icons.Filled.Edit, "Edit", c.textPrimary) { onEdit(); onDismiss() }
+                }
+                if (isMine) {
+                    QuickActionIcon(Icons.Filled.Delete, "Delete", c.danger) { onDelete(); onDismiss() }
+                }
             }
 
-            HorizontalDivider(color = c.border, thickness = 0.75.dp)
-            Spacer(Modifier.height(4.dp))
-            SheetRow("Reply", Icons.AutoMirrored.Filled.Reply) { onReply(); onDismiss() }
-            SheetRow("Forward", Icons.AutoMirrored.Filled.Forward) { onForward(); onDismiss() }
-            SheetRow("Copy text", Icons.Filled.ContentCopy) {
-                clipboard.setText(AnnotatedString(message.content))
-                onCopied()
-                onDismiss()
-            }
-            SheetRow(if (isPinnedInChat) "Unpin message" else "Pin message", Icons.Filled.PushPin) { onTogglePinInChat(); onDismiss() }
-            SheetRow(if (isStarred) "Remove star" else "Star message", Icons.Filled.Star) { onToggleStar(); onDismiss() }
-            if (isMine && !isPoll && message.mediaUrl.isNullOrBlank()) {
-                SheetRow("Edit message", Icons.Filled.Edit) { onEdit(); onDismiss() }
-            }
-            if (isMine) {
-                HorizontalDivider(color = c.border, thickness = 0.5.dp, modifier = Modifier.padding(vertical = 4.dp))
-                SheetRow("Delete message", Icons.Filled.Delete, tint = c.danger) { onDelete(); onDismiss() }
-            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Sent $sentTimeLabel" + if (reactionCount > 0) " · $reactionCount reaction(s)" else "",
+                color = c.textMuted,
+                fontSize = 11.5.sp,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+            )
         }
+    }
+}
+
+@Composable
+private fun QuickActionIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 6.dp)
+    ) {
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(21.dp))
+        Spacer(Modifier.height(3.dp))
+        Text(label, color = tint, fontSize = 10.sp)
     }
 }
 
@@ -1008,6 +1021,29 @@ fun AdminDirectoryDialog(
     )
 }
 
+@Composable
+private fun ContactInfoPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    val c = LocalXenonColors.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .width(82.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (c.isDark) Color(0xFF1F272A) else c.bgInput)
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp)
+    ) {
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(6.dp))
+        Text(label, color = c.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatInfoSheet(
@@ -1042,9 +1078,10 @@ fun ChatInfoSheet(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                UserAvatar(avatarUrl = dmUser?.avatarUrl, size = 76.dp, showOnlineDot = isOnline, isGlobal = isGlobal)
-                Spacer(Modifier.height(10.dp))
-                Text(if (isGlobal) "Global Chat" else (dmUser?.realName ?: "User"), color = c.textPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                UserAvatar(avatarUrl = dmUser?.avatarUrl, size = 104.dp, showOnlineDot = isOnline, isGlobal = isGlobal)
+                Spacer(Modifier.height(12.dp))
+                Text(if (isGlobal) "Global Chat" else (dmUser?.realName ?: "User"), color = c.textPrimary, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = when {
                         isGlobal -> "Public room for all Xenon users"
@@ -1053,11 +1090,38 @@ fun ChatInfoSheet(
                         else -> "@${dmUser?.username.orEmpty()}"
                     },
                     color = if (isOnline) c.accent else c.textMuted,
-                    fontSize = 13.sp
+                    fontSize = 14.sp
                 )
                 if (!isGlobal && !dmUser?.bio.isNullOrBlank()) {
                     Spacer(Modifier.height(8.dp))
                     Text(dmUser?.bio.orEmpty(), color = c.textSecondary, fontSize = 13.sp)
+                }
+                Spacer(Modifier.height(16.dp))
+                // WhatsApp Screenshot 3 horizontal rounded-pill quick actions
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+                ) {
+                    ContactInfoPill(
+                        icon = if (isMuted) Icons.Filled.NotificationsOff else Icons.Filled.Notifications,
+                        label = if (isMuted) "Unmute" else "Mute",
+                        tint = if (isMuted) c.accent else c.accent,
+                        onClick = { onToggleMute() }
+                    )
+                    ContactInfoPill(
+                        icon = Icons.Filled.DeleteSweep,
+                        label = "Clear",
+                        tint = c.accent,
+                        onClick = { onClearChat(); onDismiss() }
+                    )
+                    if (!isGlobal) {
+                        ContactInfoPill(
+                            icon = Icons.Filled.Block,
+                            label = if (isBlocked) "Unblock" else "Block",
+                            tint = c.danger,
+                            onClick = { onToggleBlock() }
+                        )
+                    }
                 }
             }
             if (recentMedia.isNotEmpty()) {

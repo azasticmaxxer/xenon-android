@@ -1515,7 +1515,7 @@ fun ChatScreen(
                                 label = "sendBtnBg"
                             )
                             val sendTint by animateColorAsState(
-                                targetValue = if (hasText) Color.White else c.textMuted,
+                                targetValue = if (hasText) (if (c.isDark) Color(0xFF0B1014) else Color.White) else c.textMuted,
                                 animationSpec = tween(160),
                                 label = "sendBtnTint"
                             )

@@ -302,7 +302,7 @@ fun MainScreen(
                         FloatingActionButton(
                             onClick = onOpenNewChat,
                             containerColor = c.accent,
-                            contentColor = Color.White,
+                            contentColor = if (c.isDark) Color(0xFF0B1014) else Color.White,
                             shape = RoundedCornerShape(16.dp),
                             elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
                             modifier = Modifier.size(56.dp)
@@ -318,7 +318,7 @@ fun MainScreen(
                         FloatingActionButton(
                             onClick = onOpenCreateStatus,
                             containerColor = c.accent,
-                            contentColor = Color.White,
+                            contentColor = if (c.isDark) Color(0xFF0B1014) else Color.White,
                             shape = RoundedCornerShape(16.dp),
                             elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
                             modifier = Modifier.size(56.dp)
@@ -478,14 +478,19 @@ fun MainScreen(
                             ) {
                                 listOf(
                                     ChatFilter.ALL to "All",
-                                    ChatFilter.UNREAD to "Unread",
+                                    ChatFilter.UNREAD to (if (totalUnread > 0) "Unread  $totalUnread" else "Unread"),
                                     ChatFilter.ONLINE to "Online"
                                 ).forEach { (filter, label) ->
                                     val selected = state.chatFilter == filter
                                     val pillBg by animateColorAsState(
-                                        targetValue = if (selected) c.accent.copy(alpha = if (c.isDark) 0.28f else 0.18f) else c.bgInput,
+                                        targetValue = if (selected) (if (c.isDark) Color(0xFF103629) else Color(0xFFD8FDD2)) else Color.Transparent,
                                         animationSpec = tween(180),
                                         label = "pillBg"
+                                    )
+                                    val pillBorder by animateColorAsState(
+                                        targetValue = if (selected) Color.Transparent else c.border,
+                                        animationSpec = tween(180),
+                                        label = "pillBorder"
                                     )
                                     val pillText by animateColorAsState(
                                         targetValue = if (selected) (if (c.isDark) Color(0xFFD9FDD3) else Color(0xFF0A5C36)) else c.textMuted,
@@ -505,8 +510,9 @@ fun MainScreen(
                                             }
                                             .clip(RoundedCornerShape(999.dp))
                                             .background(pillBg)
+                                            .border(1.dp, pillBorder, RoundedCornerShape(999.dp))
                                             .clickable { onSelectFilter(filter) }
-                                            .padding(horizontal = 15.dp, vertical = 6.5.dp)
+                                            .padding(horizontal = 15.dp, vertical = 6.dp)
                                     ) {
                                         Text(
                                             text = label,

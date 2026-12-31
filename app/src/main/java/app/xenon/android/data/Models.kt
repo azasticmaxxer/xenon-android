@@ -174,7 +174,7 @@ data class ChatPrefs(
 }
 
 enum class BubbleTheme(val label: String, val darkOut: Long, val lightOut: Long, val darkAccent: Long, val lightAccent: Long) {
-    WHATSAPP("WhatsApp Green", 0xFF005C4BL, 0xFFD9FDD3L, 0xFF21C063L, 0xFF1DAB61L),
+    WHATSAPP("WhatsApp Green", 0xFF144D37L, 0xFFD9FDD3L, 0xFF21C063L, 0xFF1DAB61L),
     OCEAN("Ocean Blue", 0xFF0B4F6CL, 0xFFD4ECFDL, 0xFF38BDF8L, 0xFF0284C7L),
     VIOLET("Royal Violet", 0xFF3B1F6EL, 0xFFE9DDFEL, 0xFFA78BFAL, 0xFF7C3AEDL),
     AMBER("Sunset Amber", 0xFF6B3A0AL, 0xFFFEECC8L, 0xFFFBBF24L, 0xFFD97706L)
@@ -271,6 +271,17 @@ data class VersionChangelogEntry(
 )
 
 val XenonVersionHistory: List<VersionChangelogEntry> = listOf(
+    VersionChangelogEntry(
+        version = "1.13.0",
+        date = "Dec 31, 2026",
+        title = "Exact Modern WhatsApp UI Match",
+        added = listOf(
+            "Updated dark palette to exact modern WhatsApp tones (#0B1014 background, #1F272A cards/bubbles, #144D37 outgoing green, #21C063 accent)",
+            "Floating WhatsApp-style emoji reaction pill bar with '+' button + horizontal quick-action icon toolbar on long-press",
+            "Outlined filter chips (All / Unread with live count / Online) and dark high-contrast icon on the bright green FAB & Send button",
+            "Centered 104dp Contact Info avatar with horizontal rounded-pill action row (Mute / Clear / Block)"
+        )
+    ),
     VersionChangelogEntry(
         version = "1.12.1",
         date = "Dec 31, 2026",
