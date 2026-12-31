@@ -124,6 +124,8 @@ fun ChatScreen(
     onSendGif: (GiphyItem) -> Unit,
     onLoadDraft: (String) -> String,
     onSaveDraft: (String, String) -> Unit,
+    onRetrySync: () -> Unit,
+    onShowHiddenMessages: () -> Unit,
     onToast: (String) -> Unit
 ) {
     val c = LocalXenonColors.current
@@ -146,18 +148,24 @@ fun ChatScreen(
         state.typingMap[chatId]?.target == me?.id
     }
 
-    val filteredMessages = remember(state.messages, chatId, me?.id, state.chatPrefs, state.inChatSearchOpen, state.inChatSearchQuery) {
+    val allChatMessages = remember(state.messages, chatId, me?.id) {
+        state.messages.filter { m ->
+            if (isGlobal) m.receiverId == null
+            else (m.senderId == chatId && m.receiverId == me?.id) || (m.senderId == me?.id && m.receiverId == chatId)
+        }
+    }
+
+    val filteredMessages = remember(allChatMessages, state.chatPrefs, state.inChatSearchOpen, state.inChatSearchQuery) {
         val cleared = state.chatPrefs.clearedAt[chatId] ?: 0L
         val q = if (state.inChatSearchOpen) state.inChatSearchQuery.trim().lowercase() else ""
-        state.messages.filter { m ->
+        allChatMessages.filter { m ->
             if (m.createdAtMs <= cleared) return@filter false
             if (m.senderId in state.chatPrefs.blocked) return@filter false
-            val inChat = if (isGlobal) m.receiverId == null
-            else (m.senderId == chatId && m.receiverId == me?.id) || (m.senderId == me?.id && m.receiverId == chatId)
-            if (!inChat) return@filter false
             q.isEmpty() || m.content.lowercase().contains(q)
         }
     }
+
+    val hasHiddenByClear = filteredMessages.isEmpty() && allChatMessages.isNotEmpty() && !state.inChatSearchOpen && !isBlocked
 
     val messageById = remember(state.messages) { state.messages.associateBy { it.id } }
     val pinnedMessage = remember(state.chatPrefs.pinnedMessages, chatId, messageById) {
@@ -174,10 +182,16 @@ fun ChatScreen(
         }
     }
 
+    var hasInitialScrolled by remember(chatId) { mutableStateOf(false) }
     LaunchedEffect(filteredMessages.size, isTyping, chatId) {
         val count = filteredMessages.size + if (isTyping) 1 else 0
         if (count > 0) {
-            listState.animateScrollToItem(count - 1)
+            if (!hasInitialScrolled) {
+                hasInitialScrolled = true
+                listState.scrollToItem(count - 1)
+            } else {
+                listState.animateScrollToItem(count - 1)
+            }
         }
     }
 
@@ -368,11 +382,12 @@ fun ChatScreen(
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = title,
+                                text = title.take(80),
                                 color = c.textPrimary,
                                 fontSize = 15.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Crossfade(
@@ -538,6 +553,60 @@ fun ChatScreen(
             }
 
             Column(modifier = Modifier.fillMaxSize()) {
+                if (!state.messageSyncError.isNullOrBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(c.danger.copy(alpha = 0.14f))
+                            .clickable(onClick = onRetrySync)
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Sync issue: ${state.messageSyncError}",
+                            color = c.danger,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Retry",
+                            color = c.accent,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                if (hasHiddenByClear) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(c.bgHeader)
+                                .border(1.dp, c.accent.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+                                .clickable(onClick = onShowHiddenMessages)
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Filled.Visibility, contentDescription = null, tint = c.accent, modifier = Modifier.size(16.dp))
+                            Text(
+                                text = "Show ${allChatMessages.size} hidden messages",
+                                color = c.textPrimary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
                 Box(modifier = Modifier.weight(1f)) {
                     LazyColumn(
                         state = listState,

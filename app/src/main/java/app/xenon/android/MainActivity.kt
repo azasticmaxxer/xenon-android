@@ -162,6 +162,8 @@ class MainActivity : ComponentActivity() {
                                 onSendGif = viewModel::sendGif,
                                 onLoadDraft = viewModel::loadDraft,
                                 onSaveDraft = viewModel::saveDraft,
+                                onRetrySync = viewModel::refreshData,
+                                onShowHiddenMessages = { viewModel.resetClearedForChat(activeChatId) },
                                 onToast = viewModel::showToast
                             )
                         }

@@ -4,14 +4,21 @@
 
 To give every phone the best possible experience without sacrificing features, Xenon ships in **two separate, purpose-tuned release editions** compiled from the same unified codebase:
 
-## Direct APK Downloads (v1.6.0)
+## Direct APK Downloads (v1.7.0)
 
 **Both editions install and run on Android 7.0 through Android 15 (`minSdk 24`, `armeabi-v7a` + `arm64-v8a`)** — including the **Vivo Y91**! Both builds have **100% identical features and animations**; Legacy only tunes memory/image/cache limits for older devices:
 
-- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.6.0-Legacy-OldDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.6.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
-- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.6.0-Modern-NewDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.6.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
+- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.7.0-Legacy-OldDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.7.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
+- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.7.0-Modern-NewDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.7.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
 
-> **Already on `v1.5.0`?** Open the **Updates** tab inside Xenon and tap **Check for updates** to install `v1.6.0` right from the app!
+> **Already on `v1.5.0` or `v1.6.0`?** Open the **Updates** tab inside Xenon and tap **Check for updates** to install `v1.7.0` right from the app!
+
+### What's New in v1.7.0 (Deep-Scan Blank Chat Fix)
+- **Race-Free Message Merging:** `refreshData()` merges server messages with realtime messages by ID instead of overwriting in-flight messages.
+- **Forced JWT Refresh on 401 + Fallback Query:** Retries with a fresh token on expired JWT instead of failing silently, and falls back to plain `select=*` if the embedded `profiles(...)` join fails.
+- **Auto-Healing `clearedAt` + Unhide Button:** Automatically clears already-saved future `clearedAt` timestamps from older builds and shows a **"Show hidden messages"** button if a chat filter ever hides real messages.
+- **15-Second Background Catch-Up Sync:** Periodically syncs while authenticated so dropped cellular/Wi-Fi WebSocket frames on phones like the Vivo Y91 never leave chats missing messages.
+- **Instant Scroll & Sync Error Banner:** Scrolls straight to the bottom on chat open, displays a retry bar on network errors, and guards against huge Zalgo display names.
 
 ### What's New in v1.6.0 (Bug Fix Release)
 - **Fixed Incoming Messages Missing Inside Chats:** Realtime messages are now inserted into state **immediately** before fetching unknown sender profiles (no more silent drops on slow/failed profile fetches).

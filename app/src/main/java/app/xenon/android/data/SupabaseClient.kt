@@ -271,7 +271,20 @@ class SupabaseClient(
             val req = authedRequest(url, token).get().build()
             http.newCall(req).execute().use { resp ->
                 val text = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) error("Failed loading messages: ${extractError(text)}")
+                if (!resp.isSuccessful) error("HTTP ${resp.code}: ${extractError(text)}")
+                val arr = JSONArray(text)
+                List(arr.length()) { MessageItem.fromJson(arr.getJSONObject(it)) }.reversed()
+            }
+        }
+    }
+
+    suspend fun fetchRecentMessagesFallback(token: String): Result<List<MessageItem>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val url = "$baseUrl/rest/v1/messages?select=*&order=created_at.desc&limit=500"
+            val req = authedRequest(url, token).get().build()
+            http.newCall(req).execute().use { resp ->
+                val text = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) error("HTTP ${resp.code}: ${extractError(text)}")
                 val arr = JSONArray(text)
                 List(arr.length()) { MessageItem.fromJson(arr.getJSONObject(it)) }.reversed()
             }

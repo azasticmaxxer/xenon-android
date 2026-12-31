@@ -57,7 +57,8 @@ data class XenonUiState(
     val notificationsEnabled: Boolean = true,
     val isRealtimeConnected: Boolean = false,
     val pendingShare: PendingShare? = null,
-    val updateState: UpdateState = UpdateState.Idle
+    val updateState: UpdateState = UpdateState.Idle,
+    val messageSyncError: String? = null
 )
 
 class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallbacks {
@@ -85,7 +86,19 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
         NotificationHelper.ensureChannel(app)
         restoreSession()
         startTypingSweeper()
+        startPeriodicSync()
         checkForUpdates(manual = false)
+    }
+
+    private fun startPeriodicSync() {
+        viewModelScope.launch {
+            while (true) {
+                delay(15_000L)
+                if (_state.value.isAuthenticated) {
+                    refreshData()
+                }
+            }
+        }
     }
 
     private fun startTypingSweeper() {
@@ -126,15 +139,18 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
         }
     }
 
-    private suspend fun ensureFreshToken(): String? {
+    private suspend fun ensureFreshToken(forceRefresh: Boolean = false): String? {
         val current = session ?: return null
         val nowSec = System.currentTimeMillis() / 1000L
-        if (current.expiresAtEpochSec - nowSec < 90) {
-            val refreshed = client.refreshSession(current.refreshToken).getOrNull() ?: return current.accessToken
-            session = refreshed
-            store.saveSession(refreshed)
-            realtime.updateAccessToken(refreshed.accessToken)
-            return refreshed.accessToken
+        if (forceRefresh || current.expiresAtEpochSec - nowSec < 90) {
+            val refreshed = client.refreshSession(current.refreshToken).getOrNull()
+            if (refreshed != null) {
+                session = refreshed
+                store.saveSession(refreshed)
+                realtime.updateAccessToken(refreshed.accessToken)
+                return refreshed.accessToken
+            }
+            return if (forceRefresh) null else current.accessToken
         }
         return current.accessToken
     }
@@ -176,7 +192,8 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
                     chatPrefs = prefs,
                     isAuthenticated = true,
                     isLoading = false,
-                    authError = null
+                    authError = null,
+                    messageSyncError = null
                 )
             }
             refreshData()
@@ -193,15 +210,73 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
 
     fun refreshData() {
         viewModelScope.launch {
-            val token = ensureFreshToken() ?: return@launch
-            val msgs = client.fetchRecentMessages(token).getOrNull()
+            var token = ensureFreshToken() ?: return@launch
+            var msgRes = client.fetchRecentMessages(token)
+
+            // Retry once with a forced token refresh on HTTP 401 (expired JWT)
+            val errMsg = msgRes.exceptionOrNull()?.message.orEmpty()
+            if (msgRes.isFailure && errMsg.contains("401")) {
+                val fresh = ensureFreshToken(forceRefresh = true)
+                if (fresh != null) {
+                    token = fresh
+                    msgRes = client.fetchRecentMessages(token)
+                }
+            }
+
+            // Safety-net fallback without embedded profiles(...) join
+            if (msgRes.isFailure) {
+                val fallback = client.fetchRecentMessagesFallback(token)
+                if (fallback.isSuccess) {
+                    msgRes = fallback
+                }
+            }
+
             val profs = client.fetchAllProfiles(token).getOrNull()
+            val fetchedMsgs = msgRes.getOrNull()
+            val loadError = if (msgRes.isFailure) {
+                msgRes.exceptionOrNull()?.message ?: "Could not load messages"
+            } else null
+
             _state.update { s ->
-                val updatedMe = profs?.find { it.id == s.currentUser?.id } ?: s.currentUser
+                val activeProfiles = profs ?: s.profiles
+                val profileMap = activeProfiles.associateBy { it.id }
+                val updatedMe = profileMap[s.currentUser?.id] ?: s.currentUser
+
+                // Merge server messages with existing realtime messages by ID so nothing gets wiped out
+                val mergedMessages = if (fetchedMsgs != null) {
+                    val byId = LinkedHashMap<String, MessageItem>()
+                    s.messages.forEach { byId[it.id] = it }
+                    fetchedMsgs.forEach { incoming ->
+                        val enriched = if (incoming.senderProfile == null) {
+                            profileMap[incoming.senderId]?.let { p ->
+                                incoming.copy(senderProfile = EmbeddedProfile(p.realName, p.username, p.avatarUrl, p.isAdmin, p.bio))
+                            } ?: incoming
+                        } else incoming
+                        byId[enriched.id] = enriched
+                    }
+                    byId.values.sortedBy { it.createdAtMs }
+                } else {
+                    s.messages
+                }
+
+                // Auto-heal any stale clearedAt timestamps saved in the future from earlier builds
+                val maxServerMs = mergedMessages.maxOfOrNull { it.createdAtMs } ?: System.currentTimeMillis()
+                val rawCleared = s.chatPrefs.clearedAt
+                val healedCleared = rawCleared.mapValues { (_, ts) ->
+                    if (ts > maxServerMs + 60_000L) 0L else ts
+                }
+                val updatedPrefs = if (healedCleared != rawCleared) {
+                    val next = s.chatPrefs.copy(clearedAt = healedCleared.filterValues { it > 0L })
+                    store.saveChatPrefs(updatedMe?.id, next)
+                    next
+                } else s.chatPrefs
+
                 s.copy(
-                    messages = msgs ?: s.messages,
-                    profiles = profs ?: s.profiles,
-                    currentUser = updatedMe
+                    messages = mergedMessages,
+                    profiles = activeProfiles,
+                    currentUser = updatedMe,
+                    chatPrefs = updatedPrefs,
+                    messageSyncError = loadError
                 )
             }
         }
@@ -434,6 +509,11 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
             .maxOfOrNull { it.createdAtMs } ?: 0L
         mutatePrefs { p -> p.copy(clearedAt = p.clearedAt + (chatId to latestServerMs)) }
         showToast("Chat cleared")
+    }
+
+    fun resetClearedForChat(chatId: String) {
+        mutatePrefs { p -> p.copy(clearedAt = p.clearedAt - chatId) }
+        showToast("Showing all messages")
     }
 
     // Messaging
@@ -970,6 +1050,13 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
 
         // Always add the message to state IMMEDIATELY so it can never be dropped by a network error
         addOrIgnoreMessage(msg)
+
+        // If a brand-new message arrives with createdAtMs <= saved clearedAt, the saved clearedAt was skewed by clock drift; auto-heal it
+        val incomingChatKey = if (msg.receiverId == null) "global" else if (msg.senderId == meId) msg.receiverId else msg.senderId
+        val savedCleared = beforeState.chatPrefs.clearedAt[incomingChatKey] ?: 0L
+        if (savedCleared > 0L && msg.createdAtMs <= savedCleared) {
+            mutatePrefs { p -> p.copy(clearedAt = p.clearedAt - incomingChatKey) }
+        }
 
         if (isNew && meId != null && msg.senderId != meId) {
             val chatKey = if (msg.receiverId == null) "global" else msg.senderId

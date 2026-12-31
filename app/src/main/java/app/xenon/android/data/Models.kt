@@ -211,6 +211,22 @@ data class VersionChangelogEntry(
 
 val XenonVersionHistory: List<VersionChangelogEntry> = listOf(
     VersionChangelogEntry(
+        version = "1.7.0",
+        date = "Dec 31, 2026",
+        title = "Deep-Scan Blank Chat & Sync Reliability Fix",
+        added = listOf(
+            "15-second background catch-up sync so dropped mobile WebSocket frames never leave messages missing",
+            "Fallback plain select=* message loader if the embedded profiles join ever fails",
+            "One-tap Retry banner on sync errors and 'Show hidden messages' button if Clear Chat ever hides messages"
+        ),
+        fixed = listOf(
+            "Merged server fetches with realtime messages by ID instead of overwriting in-flight messages",
+            "Auto-retry with forced JWT refresh on HTTP 401 instead of silently returning expired tokens",
+            "Auto-healed already-saved future clearedAt timestamps from earlier builds",
+            "Instant scroll-to-bottom on chat open and safe truncation for huge Zalgo display names"
+        )
+    ),
+    VersionChangelogEntry(
         version = "1.6.0",
         date = "Dec 31, 2026",
         title = "Incoming Message Reliability & Sync Fix",
