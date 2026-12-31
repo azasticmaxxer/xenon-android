@@ -187,6 +187,27 @@ class SupabaseClient(
                 val text = resp.body?.string().orEmpty()
                 if (!resp.isSuccessful) {
                     val lower = text.lowercase()
+                    if (resp.code == 400 && lower.contains("email") && lower.contains("invalid") && body.has("email")) {
+                        // Fallback for legacy accounts whose stored email string fails Supabase validation
+                        body.remove("email")
+                        if (body.length() > 0) {
+                            val retryReq = Request.Builder()
+                                .url("$baseUrl/auth/v1/user")
+                                .addHeader("apikey", apiKey)
+                                .addHeader("Authorization", "Bearer $accessToken")
+                                .addHeader("Content-Type", "application/json")
+                                .put(body.toString().toRequestBody(jsonMedia))
+                                .build()
+                            http.newCall(retryReq).execute().use { r2 ->
+                                val t2 = r2.body?.string().orEmpty()
+                                if (!r2.isSuccessful) {
+                                    error("HTTP ${r2.code}: ${extractError(t2)}")
+                                }
+                                return@runCatching null
+                            }
+                        }
+                        return@runCatching null
+                    }
                     if (resp.code == 422 || lower.contains("already") || lower.contains("exists")) {
                         error("That username is already taken.")
                     }

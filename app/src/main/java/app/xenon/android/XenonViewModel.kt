@@ -68,12 +68,15 @@ data class XenonUiState(
     val isRealtimeConnected: Boolean = false,
     val pendingShare: PendingShare? = null,
     val updateState: UpdateState = UpdateState.Idle,
-    val messageSyncError: String? = null
+    val messageSyncError: String? = null,
+    val aiMessages: List<MessageItem> = emptyList(),
+    val isAiThinking: Boolean = false
 )
 
 class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallbacks {
     private val store = PrefsStore(app)
     private val client = SupabaseClient()
+    private val aiClient = XenonAiClient(client.http)
     private val realtime = SupabaseRealtime(client.http, client.baseUrl, client.apiKey, this)
     private val updater = AppUpdater(client.http)
 
@@ -93,7 +96,8 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
             statusHiddenFrom = store.loadStatusHiddenFrom(),
             fontScale = store.loadFontScale(),
             notificationsEnabled = store.loadNotificationsEnabled(),
-            lastUsername = store.loadLastUsername()
+            lastUsername = store.loadLastUsername(),
+            aiMessages = store.loadAiMessages()
         )
     )
     val state: StateFlow<XenonUiState> = _state.asStateFlow()
@@ -603,6 +607,12 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
         realtime.sendTyping(me.id, target)
     }
 
+    fun clearAiChat() {
+        store.clearAiMessages()
+        _state.update { it.copy(aiMessages = emptyList()) }
+        showToast("Xenon AI chat cleared")
+    }
+
     fun sendTextMessage(text: String) {
         val clean = text.trim()
         if (clean.isEmpty()) return
@@ -611,6 +621,51 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
         val replyId = _state.value.replyToMessage?.id
         _state.update { it.copy(replyToMessage = null) }
         playTone(isIncoming = false)
+
+        // Direct Xenon AI chat (text-only, stored locally)
+        if (target == XenonAiConstants.CHAT_ID) {
+            val now = System.currentTimeMillis()
+            val userMsg = MessageItem(
+                id = "ai_u_$now",
+                senderId = me.id,
+                receiverId = XenonAiConstants.CHAT_ID,
+                content = clean,
+                createdAt = "",
+                createdAtMs = now
+            )
+            val history = _state.value.aiMessages.takeLast(8).map {
+                val role = if (it.senderId == XenonAiConstants.SENDER_ID) "model" else "user"
+                role to it.content
+            }
+            val updatedWithUser = _state.value.aiMessages + userMsg
+            store.saveAiMessages(updatedWithUser)
+            _state.update { it.copy(aiMessages = updatedWithUser, isAiThinking = true) }
+
+            viewModelScope.launch {
+                val res = aiClient.ask(clean, history)
+                val replyText = res.getOrElse { err ->
+                    "Sorry, I couldn't reply right now: ${err.message ?: "unknown error"}"
+                }
+                val botNow = System.currentTimeMillis()
+                val botMsg = MessageItem(
+                    id = "ai_b_$botNow",
+                    senderId = XenonAiConstants.SENDER_ID,
+                    receiverId = me.id,
+                    content = replyText,
+                    createdAt = "",
+                    createdAtMs = botNow,
+                    senderProfile = EmbeddedProfile(XenonAiConstants.DISPLAY_NAME, XenonAiConstants.USERNAME, null, false, "Built-in AI Assistant")
+                )
+                val updated = _state.value.aiMessages + botMsg
+                store.saveAiMessages(updated)
+                _state.update { it.copy(aiMessages = updated, isAiThinking = false) }
+                playTone(isIncoming = true)
+            }
+            return
+        }
+
+        // Normal DM chat (plus @Xenon mention auto-reply!)
+        val mentionsXenon = Regex("""@xenon\b""", RegexOption.IGNORE_CASE).containsMatchIn(clean)
         viewModelScope.launch {
             val token = ensureFreshToken() ?: return@launch
             client.insertMessage(
@@ -621,6 +676,26 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
                 replyToId = replyId
             ).onSuccess { inserted ->
                 if (inserted != null) addOrIgnoreMessage(inserted)
+                if (mentionsXenon) {
+                    _state.update { it.copy(isAiThinking = true) }
+                    val prompt = clean.replace(Regex("""@xenon\b""", RegexOption.IGNORE_CASE), "").trim().ifBlank { "Hello!" }
+                    val aiRes = aiClient.ask(prompt)
+                    _state.update { it.copy(isAiThinking = false) }
+                    aiRes.onSuccess { aiText ->
+                        val aiContent = "✦ Xenon AI: $aiText"
+                        client.insertMessage(
+                            token = token,
+                            senderId = me.id,
+                            receiverId = if (target == "global") null else target,
+                            content = aiContent,
+                            replyToId = inserted?.id
+                        ).onSuccess { aiInserted ->
+                            if (aiInserted != null) addOrIgnoreMessage(aiInserted)
+                        }
+                    }.onFailure { err ->
+                        showToast(err.message ?: "Xenon AI failed to reply")
+                    }
+                }
             }.onFailure { err ->
                 showToast(err.message ?: "Failed to send message")
             }

@@ -1,6 +1,6 @@
 # Xenon for Android
 
-**Xenon for Android** is a native Kotlin and Jetpack Compose messaging client built for speed, reliability, and parity with the Xenon web experience (`xenon-lemon.vercel.app`). It connects directly to the live Supabase backend—sharing the exact same user profiles, Global Chat room, private direct messages, interactive polls, status updates, attachments, online presence, and real-time typing indicators across Android, desktop, and web.
+**Xenon for Android** is a native Kotlin and Jetpack Compose messaging client built for speed and reliability. It connects directly to the live Supabase backend—supporting user profiles, private direct messages, Xenon AI, interactive polls, status updates, attachments, online presence, and real-time typing indicators.
 
 To give every phone the best possible experience without sacrificing features, Xenon ships in **two separate, purpose-tuned release editions** compiled from the same unified codebase:
 
@@ -77,15 +77,10 @@ To give every phone the best possible experience without sacrificing features, X
 - **Search Starred Messages** & **Message Info** (exact date/time + reaction count inside the action sheet).
 - **Live Realtime Status Dot** — Green when connected, amber while reconnecting, plus edition & version badge in Settings.
 
-## Web App
-
-You can also use Xenon instantly on desktop or mobile in any browser — with all your chats, profiles, polls, statuses, and media synced in real time with Android:
-
-- **Xenon Web App:** [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/)
 
 ## Ongoing Updates
 
-Active development is underway! **New updates, performance improvements, and features will keep rolling out** for both the **Legacy** and **Modern** Android editions as well as the web app. Star or **Watch** this repository and check the [Releases page](https://github.com/azasticmaxxer/xenon-android/releases) regularly so you don't miss new builds.
+Active development is underway! **New updates, performance improvements, and features will keep rolling out** for both the **Legacy** and **Modern** Android editions. Star or **Watch** this repository and check the [Releases page](https://github.com/azasticmaxxer/xenon-android/releases) regularly so you don't miss new builds.
 
 | Feature / Spec | Legacy Edition (`legacy`) | Modern Edition (`modern`) |
 | --- | --- | --- |

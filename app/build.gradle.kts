@@ -31,6 +31,7 @@ android {
         buildConfigField("String", "SUPABASE_URL", "\"${prop("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"${prop("SUPABASE_PUBLISHABLE_KEY")}\"")
         buildConfigField("String", "GIPHY_API_KEY", "\"${prop("GIPHY_API_KEY")}\"")
+        buildConfigField("String", "GEMINI_API_KEY", "\"${prop("GEMINI_API_KEY")}\"")
         buildConfigField("String", "GITHUB_REPO", "\"azasticmaxxer/xenon-android\"")
     }
 
@@ -39,8 +40,8 @@ android {
         create("legacy") {
             dimension = "deviceTier"
             minSdk = 24
-            versionCode = 33
-            versionName = "1.13.0-legacy"
+            versionCode = 35
+            versionName = "1.14.0-legacy"
             ndk {
                 abiFilters += listOf("armeabi-v7a", "arm64-v8a")
             }
@@ -60,8 +61,8 @@ android {
         create("modern") {
             dimension = "deviceTier"
             minSdk = 24
-            versionCode = 34
-            versionName = "1.13.0-modern"
+            versionCode = 36
+            versionName = "1.14.0-modern"
             ndk {
                 abiFilters += listOf("armeabi-v7a", "arm64-v8a")
             }

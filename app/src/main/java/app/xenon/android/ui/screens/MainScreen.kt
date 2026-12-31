@@ -563,27 +563,28 @@ fun MainScreen(
                                 }
                             }
 
-                            val showGlobal = (tab == MainTab.CHATS && "global" !in state.chatPrefs.archived) ||
-                                (tab == MainTab.ARCHIVED && "global" in state.chatPrefs.archived)
-                            if (showGlobal && (state.searchQuery.isBlank() || "global chat".contains(state.searchQuery.lowercase()))) {
-                                item(key = "global") {
+                            val showAi = tab == MainTab.CHATS &&
+                                (state.searchQuery.isBlank() || "xenon ai".contains(state.searchQuery.lowercase()))
+                            if (showAi) {
+                                val lastAi = state.aiMessages.lastOrNull()
+                                item(key = XenonAiConstants.CHAT_ID) {
                                     ChatRowItem(
                                         row = ChatListRow(
-                                            id = "global",
-                                            name = "Global Chat",
-                                            subtitle = if (globalTyping) "typing..." else messagePreview(globalLastMsg),
+                                            id = XenonAiConstants.CHAT_ID,
+                                            name = XenonAiConstants.DISPLAY_NAME,
+                                            subtitle = if (state.isAiThinking) "thinking..." else (lastAi?.content?.take(60) ?: "Ask anything or mention @Xenon in any chat"),
                                             avatarUrl = null,
-                                            lastTimeMs = globalLastMsg?.createdAtMs ?: 0L,
-                                            unreadCount = state.unreadCounts["global"] ?: 0,
-                                            isOnline = false,
-                                            isTyping = globalTyping,
-                                            isPinned = "global" in state.chatPrefs.pinned,
-                                            isMuted = "global" in state.chatPrefs.muted,
-                                            isGlobal = true,
-                                            lastMsgIsMine = globalLastMsg != null && globalLastMsg.senderId == me?.id,
-                                            lastMsgTick = globalTick
+                                            lastTimeMs = lastAi?.createdAtMs ?: 0L,
+                                            unreadCount = 0,
+                                            isOnline = true,
+                                            isTyping = state.isAiThinking,
+                                            isPinned = true,
+                                            isMuted = false,
+                                            isGlobal = false,
+                                            lastMsgIsMine = false,
+                                            lastMsgTick = TickState.READ
                                         ),
-                                        onClick = { onOpenChat("global") }
+                                        onClick = { onOpenChat(XenonAiConstants.CHAT_ID) }
                                     )
                                 }
                             }
@@ -592,7 +593,7 @@ fun MainScreen(
                                 ChatRowItem(row = row, onClick = { onOpenChat(row.id) })
                             }
 
-                            if (dmRows.isEmpty() && !showGlobal) {
+                            if (dmRows.isEmpty() && !showAi) {
                                 item {
                                     EmptyStatePanel(
                                         icon = if (tab == MainTab.ARCHIVED) Icons.Outlined.Archive else Icons.Outlined.SearchOff,
@@ -890,7 +891,8 @@ private fun ChatRowItem(row: ChatListRow, onClick: () -> Unit) {
             avatarUrl = row.avatarUrl,
             size = 52.dp,
             showOnlineDot = row.isOnline,
-            isGlobal = row.isGlobal
+            isGlobal = row.isGlobal,
+            isAi = row.id == XenonAiConstants.CHAT_ID
         )
         Spacer(Modifier.width(13.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {

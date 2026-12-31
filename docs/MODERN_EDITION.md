@@ -5,15 +5,13 @@
 **Supported OS:** Android 7.0 Nougat through Android 15 (`minSdk 24`, `targetSdk 35`) — *tuned specifically for Android 10–15 and high-spec devices*  
 **Architectures:** `armeabi-v7a` (32-bit ARM) and `arm64-v8a` (64-bit ARM)  
 **APK File:** `Xenon-v1.9.0-Modern-NewDevices.apk`  
-**Web App:** [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/)
-
 ---
 
 ## Overview
 
 Xenon Modern Edition is the high-fidelity native Android release of **Xenon**, tuned specifically for newer smartphones running **Android 10, 11, 12, 13, 14, or 15** with **4 GB to 16 GB of RAM**, fast **UFS 2.2/3.1/4.0 storage**, high-resolution **1080p/1440p OLED or AMOLED displays**, and **90 Hz / 120 Hz adaptive refresh rates** — while still **installing and running on ALL Android 7.0+ phones (`armeabi-v7a` + `arm64-v8a`)!**
 
-Because this edition lifts the conservative memory caps used on the Legacy build, it delivers **higher visual fidelity**, **larger instant-load media caches**, **sharper image uploads**, and **faster real-time responsiveness**—while staying 100% feature-identical and protocol-compatible with both Xenon Legacy Edition and the Xenon web app.
+Because this edition lifts the conservative memory caps used on the Legacy build, it delivers **higher visual fidelity**, **larger instant-load media caches**, **sharper image uploads**, and **faster real-time responsiveness**—while staying 100% feature-identical and protocol-compatible with both Xenon Legacy Edition and future Android updates.
 
 ---
 
@@ -40,7 +38,7 @@ When you have a high-resolution camera and fast 4G/5G or Wi-Fi, over-compressing
 
 ### 4. Snappier Real-Time Feel & Cached UI Rendering
 Modern Edition pairs responsive real-time polling intervals with clean Compose drawing optimizations:
-- **Faster Typing Sweeper (`1500 ms`):** Typing indicators vanish more promptly the moment a contact stops typing, matching the web app's exact responsiveness.
+- **Faster Typing Sweeper (`1500 ms`):** Typing indicators vanish more promptly the moment a contact stops typing.
 - **Tighter WebSocket Reconnect Ceiling (`25s` max):** Uses smart exponential backoff (`2s → 4s → 8s → 16s → 25s`) to recover quickly from elevator/Wi-Fi handoffs without hammering the Supabase Realtime server.
 - **Cached Wallpaper Grid (`drawWithCache`):** Precomputes the classic Xenon `24dp` radial dot pattern once per layout size so message lists maintain locked high-refresh scrolling even during rapid flings.
 - **Hoisted Regex Link Detection:** Compiles URL parsing once globally across the entire app instead of per chat bubble.
@@ -59,7 +57,7 @@ Both editions share the exact same Jetpack Compose screens, Supabase Realtime pr
 - **Rich Media, Camera, GIFs & Voice Notes** — Photos, videos, audio clips, documents, native camera capture (`FileProvider`), searchable/trending GIPHY GIFs, and hold-to-record AAC voice messages with inline `MediaPlayer` controls and progress tracking.
 - **Status Updates & Story Viewer** — Create text statuses across all five Xenon background themes or upload high-resolution photo statuses, and view updates with a smooth 6-second progress bar.
 - **Profile, Privacy & Theme Switching** — Update display name, about/bio, and profile photo; toggle online status visibility; switch instantly between Dark Mode and Light Mode; and access the Admin Directory (for admin accounts).
-- **Pulsing Call Overlay** — Encrypted Voice and Video call UI matching the web app.
+- **Pulsing Call Overlay** — Encrypted Voice and Video call UI.
 - **v1.1.0–v1.4.0 Highlights:** **Formal redesign & smooth animations**; **exact vector WhatsApp-style double ticks** (`SENT` / `DELIVERED` / `READ` blue `#53BDEB` / `#34B7F1`) inside bubbles **and** inline in the chat list; **WhatsApp speech-bubble tails** with message grouping & inline bottom-right timestamps; overlapping animated reaction pills; animated 3-dot typing bubble; morphing Mic ↔ Send button with pulsing record halo & live timer; animated poll bars with checkmarks; mini waveform voice players; built-in **In-App Updater** (`Profile & Settings → App Updates`); Username + Password auth only; swipe-to-reply; double-tap ❤️; pinned messages; jump-to-quote; rich text formatting; voice playback speed; 5 wallpapers; adjustable text size; drafts; notifications; share target; chat export; searchable Starred; message info; and live Realtime status dot.
 
 ---
@@ -82,6 +80,5 @@ Both editions now run on **every Android 7.0–15 phone** (`armeabi-v7a` + `arm6
 
 ## Use Xenon on the Web & Stay Tuned for Updates
 
-Want to message from your laptop or desktop too? Open the **Xenon Web App** at [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/) — your messages, profiles, polls, statuses, and media stay synced in real time with Android.
 
 **Updates will keep rolling out regularly** with new features, refinements, and performance upgrades. Starting with `v1.3.0`, grab them straight inside **Xenon → Profile & Settings → App Updates** (or on the [Releases page](https://github.com/azasticmaxxer/xenon-android/releases)).

@@ -272,6 +272,23 @@ data class VersionChangelogEntry(
 
 val XenonVersionHistory: List<VersionChangelogEntry> = listOf(
     VersionChangelogEntry(
+        version = "1.14.0",
+        date = "Dec 31, 2026",
+        title = "Xenon AI, @Xenon Mentions, Clear Ticks & Username Bug Fix",
+        added = listOf(
+            "Dedicated Xenon AI text-only chat pinned at the top (powered by Gemini 3.1 Flash Lite, saved locally)",
+            "Type @x or @X in any chat to pop up @Xenon autocomplete and get live AI replies right inside the conversation",
+            "New delivery states: 2 blue ticks (seen), 2 grey ticks (reached, not seen), and 'not reached' label when offline/undelivered"
+        ),
+        removed = listOf(
+            "Global Chat row removed from the Chats list",
+            "All external web-app links and references removed from the repository"
+        ),
+        fixed = listOf(
+            "Fixed HTTP 400 invalid-email error when renaming usernames on legacy accounts by falling back to updating auth metadata and profiles.username"
+        )
+    ),
+    VersionChangelogEntry(
         version = "1.13.0",
         date = "Dec 31, 2026",
         title = "Exact Modern WhatsApp UI Match",

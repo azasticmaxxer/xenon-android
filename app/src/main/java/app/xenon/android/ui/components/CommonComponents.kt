@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -190,7 +191,18 @@ fun WhatsAppTicks(
         label = "tickScale"
     )
 
-    val width = if (state == TickState.SENT) sizeDp * 0.72f else sizeDp
+    if (state == TickState.SENT) {
+        Text(
+            text = "not reached",
+            color = (overrideDefaultColor ?: c.tickDefault).copy(alpha = 0.85f),
+            fontSize = 9.5.sp,
+            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+            modifier = modifier
+        )
+        return
+    }
+
+    val width = sizeDp
     val height = sizeDp * 0.68f
 
     Canvas(
@@ -206,29 +218,20 @@ fun WhatsAppTicks(
         val strokePx = (1.42.dp.toPx()).coerceAtLeast(1.8f)
         val stroke = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
 
-        if (state == TickState.SENT) {
-            val check = Path().apply {
-                moveTo(w * 0.14f, h * 0.56f)
-                lineTo(w * 0.42f, h * 0.84f)
-                lineTo(w * 0.88f, h * 0.18f)
-            }
-            drawPath(check, color = animatedColor, style = stroke)
-        } else {
-            // Left checkmark (full WhatsApp tick)
-            val first = Path().apply {
-                moveTo(w * 0.06f, h * 0.55f)
-                lineTo(w * 0.27f, h * 0.82f)
-                lineTo(w * 0.63f, h * 0.18f)
-            }
-            // Right parallel checkmark (shifted ~32% right, intersecting cleanly)
-            val second = Path().apply {
-                moveTo(w * 0.40f, h * 0.70f)
-                lineTo(w * 0.52f, h * 0.82f)
-                lineTo(w * 0.92f, h * 0.18f)
-            }
-            drawPath(first, color = animatedColor, style = stroke)
-            drawPath(second, color = animatedColor, style = stroke)
+        // Left checkmark (full WhatsApp tick)
+        val first = Path().apply {
+            moveTo(w * 0.06f, h * 0.55f)
+            lineTo(w * 0.27f, h * 0.82f)
+            lineTo(w * 0.63f, h * 0.18f)
         }
+        // Right parallel checkmark (shifted ~32% right, intersecting cleanly)
+        val second = Path().apply {
+            moveTo(w * 0.40f, h * 0.70f)
+            lineTo(w * 0.52f, h * 0.82f)
+            lineTo(w * 0.92f, h * 0.18f)
+        }
+        drawPath(first, color = animatedColor, style = stroke)
+        drawPath(second, color = animatedColor, style = stroke)
     }
 }
 
@@ -308,11 +311,31 @@ fun UserAvatar(
     size: Dp,
     showOnlineDot: Boolean = false,
     isGlobal: Boolean = false,
+    isAi: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val c = LocalXenonColors.current
     Box(modifier = modifier.size(size)) {
-        if (isGlobal) {
+        if (isAi) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.linearGradient(
+                            colors = listOf(Color(0xFF3B82F6), Color(0xFF8B5CF6), Color(0xFF06B6D4))
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.AutoAwesome,
+                    contentDescription = "Xenon AI",
+                    tint = Color.White,
+                    modifier = Modifier.size(size * 0.54f)
+                )
+            }
+        } else if (isGlobal) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()

@@ -250,4 +250,53 @@ class PrefsStore(context: Context) {
         if (text.isBlank()) prefs.edit().remove("draft_$chatId").apply()
         else prefs.edit().putString("draft_$chatId", text).apply()
     }
+
+    fun loadAiMessages(): List<MessageItem> {
+        val raw = prefs.getString("xenon_ai_history", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val senderId = o.optString("sender_id")
+                    val content = o.optString("content")
+                    val createdMs = o.optLong("created_at_ms", System.currentTimeMillis())
+                    val id = o.optString("id").ifBlank { "ai_$i" }
+                    add(
+                        MessageItem(
+                            id = id,
+                            senderId = senderId,
+                            receiverId = if (senderId == XenonAiConstants.SENDER_ID) "me" else XenonAiConstants.CHAT_ID,
+                            content = content,
+                            createdAt = "",
+                            createdAtMs = createdMs,
+                            senderProfile = if (senderId == XenonAiConstants.SENDER_ID) {
+                                EmbeddedProfile(XenonAiConstants.DISPLAY_NAME, XenonAiConstants.USERNAME, null, false, "Built-in AI Assistant")
+                            } else null
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveAiMessages(list: List<MessageItem>) {
+        val arr = JSONArray()
+        list.takeLast(80).forEach { m ->
+            arr.put(
+                JSONObject()
+                    .put("id", m.id)
+                    .put("sender_id", m.senderId)
+                    .put("content", m.content)
+                    .put("created_at_ms", m.createdAtMs)
+            )
+        }
+        prefs.edit().putString("xenon_ai_history", arr.toString()).apply()
+    }
+
+    fun clearAiMessages() {
+        prefs.edit().remove("xenon_ai_history").apply()
+    }
 }

@@ -5,8 +5,6 @@
 **Supported OS:** Android 7.0 Nougat through Android 15 (`minSdk 24`, `targetSdk 35`) — *tuned specifically for Android 7–9 and low-RAM devices*  
 **Architectures:** `armeabi-v7a` (32-bit ARM) and `arm64-v8a` (64-bit ARM)  
 **APK File:** `Xenon-v1.9.0-Legacy-OldDevices.apk`  
-**Web App:** [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/)
-
 ---
 
 ## Overview
@@ -49,7 +47,7 @@ Older phones often experience spotty cellular signal handoffs between 4G, 3G, an
 
 ## Full Feature List (100% Parity with Modern Edition)
 
-Every single feature from the Xenon web app and Modern Edition is included without compromise:
+Every single feature from Modern Edition is included without compromise:
 
 - **Username + Password Login (No Google Required)** — Pick any username (`3–20` chars) and password (`6+` chars) to log in right away. New usernames are created automatically and password-locked; wrong passwords are always blocked.
 - **Global Chat & Private Direct Messages** — Real-time sync via Supabase (`messages`, `profiles`), live online dots, last-seen timestamps, and `typing...` indicators.
@@ -82,6 +80,5 @@ Pick **Legacy Edition** if your phone runs **Android 7, 8, or 9**, uses a **32-b
 
 ## Use Xenon on the Web & Stay Tuned for Updates
 
-Want to message from your laptop or desktop too? Open the **Xenon Web App** at [xenon-lemon.vercel.app](https://xenon-lemon.vercel.app/) — your messages, profiles, polls, statuses, and media stay synced in real time with Android.
 
 **Updates will keep rolling out regularly** with fixes, further speed optimizations for older phones, and new features. Starting with `v1.3.0`, grab them straight inside **Xenon → Profile & Settings → App Updates** (or on the [Releases page](https://github.com/azasticmaxxer/xenon-android/releases)).

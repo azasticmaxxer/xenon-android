@@ -136,26 +136,31 @@ fun ChatScreen(
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val me = state.currentUser
+    val isAiChat = chatId == XenonAiConstants.CHAT_ID
     val isGlobal = chatId == "global"
     val dmUser = remember(state.profiles, chatId) {
-        if (isGlobal) null else state.profiles.find { it.id == chatId }
+        if (isGlobal || isAiChat) null else state.profiles.find { it.id == chatId }
     }
-    val isOnline = dmUser != null && dmUser.id in state.onlineUserIds && !dmUser.hideStatus
-    val isBlocked = !isGlobal && chatId in state.chatPrefs.blocked
+    val isOnline = isAiChat || (dmUser != null && dmUser.id in state.onlineUserIds && !dmUser.hideStatus)
+    val isBlocked = !isGlobal && !isAiChat && chatId in state.chatPrefs.blocked
     val isMuted = state.chatPrefs.isChatMuted(chatId)
     val disappearingMs = state.chatPrefs.disappearingMs[chatId] ?: 0L
-    val isPinned = chatId in state.chatPrefs.pinned
+    val isPinned = isAiChat || chatId in state.chatPrefs.pinned
     val isArchived = chatId in state.chatPrefs.archived
-    val isTyping = if (isGlobal) {
-        state.typingMap.values.any { it.target == "global" }
-    } else {
-        state.typingMap[chatId]?.target == me?.id
+    val isTyping = when {
+        isAiChat -> state.isAiThinking
+        isGlobal -> state.typingMap.values.any { it.target == "global" }
+        else -> state.typingMap[chatId]?.target == me?.id || state.isAiThinking
     }
 
-    val allChatMessages = remember(state.messages, chatId, me?.id) {
-        state.messages.filter { m ->
-            if (isGlobal) m.receiverId == null
-            else (m.senderId == chatId && m.receiverId == me?.id) || (m.senderId == me?.id && m.receiverId == chatId)
+    val allChatMessages = remember(state.messages, state.aiMessages, chatId, me?.id) {
+        if (isAiChat) {
+            state.aiMessages
+        } else {
+            state.messages.filter { m ->
+                if (isGlobal) m.receiverId == null
+                else (m.senderId == chatId && m.receiverId == me?.id) || (m.senderId == me?.id && m.receiverId == chatId)
+            }
         }
     }
 
@@ -355,8 +360,13 @@ fun ChatScreen(
         }
     }
 
-    val title = if (isGlobal) "Global Chat" else (dmUser?.realName ?: "Chat")
+    val title = when {
+        isAiChat -> XenonAiConstants.DISPLAY_NAME
+        isGlobal -> "Global Chat"
+        else -> dmUser?.realName ?: "Chat"
+    }
     val subtitle = when {
+        isAiChat -> if (state.isAiThinking) "thinking..." else "AI assistant · text only"
         isTyping -> "typing..."
         isGlobal -> "${state.profiles.size} participants · ${state.onlineUserIds.size} online"
         isOnline -> "online"
@@ -385,7 +395,7 @@ fun ChatScreen(
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .clickable(onClick = onOpenInfo)
+                            .clickable(enabled = !isAiChat, onClick = onOpenInfo)
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -393,7 +403,8 @@ fun ChatScreen(
                             avatarUrl = dmUser?.avatarUrl,
                             size = 38.dp,
                             showOnlineDot = isOnline,
-                            isGlobal = isGlobal
+                            isGlobal = isGlobal,
+                            isAi = isAiChat
                         )
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -1416,6 +1427,36 @@ fun ChatScreen(
                             }
                         }
 
+                        // @Xenon mention autocomplete chip (works for @x, @X, @xe, etc.)
+                        val showXenonMentionChip = !isAiChat && Regex("""(?:^|\s)@x[a-z]*$""", RegexOption.IGNORE_CASE).containsMatchIn(draft)
+                        AnimatedVisibility(
+                            visible = showXenonMentionChip,
+                            enter = expandVertically(tween(140)) + fadeIn(tween(140)),
+                            exit = shrinkVertically(tween(120)) + fadeOut(tween(100))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (c.isDark) Color(0xFF1F272A) else Color.White)
+                                    .border(1.dp, c.accent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        draft = draft.replace(Regex("""@x[a-z]*$""", RegexOption.IGNORE_CASE), "@Xenon ")
+                                        onSaveDraft(chatId, draft)
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                UserAvatar(avatarUrl = null, size = 30.dp, isAi = true)
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text("@Xenon", color = c.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Ask Xenon AI in this chat", color = c.textMuted, fontSize = 11.5.sp)
+                                }
+                            }
+                        }
+
                         // Slim WhatsApp-style floating pill composer bar
                         Row(
                             modifier = Modifier
@@ -1452,7 +1493,7 @@ fun ChatScreen(
                                 Box(modifier = Modifier.weight(1f).padding(vertical = 4.dp)) {
                                     if (draft.isEmpty()) {
                                         Text(
-                                            text = "Message",
+                                            text = if (isAiChat) "Ask Xenon AI..." else "Message",
                                             color = c.textMuted,
                                             fontSize = 15.sp
                                         )
@@ -1470,41 +1511,43 @@ fun ChatScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                 }
-                                Text(
-                                    text = "GIF",
-                                    color = if (showGifPicker) c.accent else c.textMuted,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .clickable {
-                                            showGifPicker = !showGifPicker
-                                            showEmojiPicker = false
-                                            showAttachMenu = false
-                                        }
-                                        .padding(horizontal = 5.dp, vertical = 4.dp)
-                                )
-                                val attachRot by animateFloatAsState(
-                                    targetValue = if (showAttachMenu) 45f else 0f,
-                                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-                                    label = "attachRot"
-                                )
-                                IconButton(
-                                    onClick = {
-                                        showAttachMenu = !showAttachMenu
-                                        showEmojiPicker = false
-                                        showGifPicker = false
-                                    },
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Filled.AttachFile,
-                                        contentDescription = "Attach",
-                                        tint = if (showAttachMenu) c.accent else c.textSecondary,
+                                if (!isAiChat) {
+                                    Text(
+                                        text = "GIF",
+                                        color = if (showGifPicker) c.accent else c.textMuted,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
                                         modifier = Modifier
-                                            .size(20.dp)
-                                            .graphicsLayer { rotationZ = attachRot }
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .clickable {
+                                                showGifPicker = !showGifPicker
+                                                showEmojiPicker = false
+                                                showAttachMenu = false
+                                            }
+                                            .padding(horizontal = 5.dp, vertical = 4.dp)
                                     )
+                                    val attachRot by animateFloatAsState(
+                                        targetValue = if (showAttachMenu) 45f else 0f,
+                                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                        label = "attachRot"
+                                    )
+                                    IconButton(
+                                        onClick = {
+                                            showAttachMenu = !showAttachMenu
+                                            showEmojiPicker = false
+                                            showGifPicker = false
+                                        },
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.AttachFile,
+                                            contentDescription = "Attach",
+                                            tint = if (showAttachMenu) c.accent else c.textSecondary,
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .graphicsLayer { rotationZ = attachRot }
+                                        )
+                                    }
                                 }
                             }
 
