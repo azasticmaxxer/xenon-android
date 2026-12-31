@@ -223,6 +223,21 @@ data class VersionChangelogEntry(
 
 val XenonVersionHistory: List<VersionChangelogEntry> = listOf(
     VersionChangelogEntry(
+        version = "1.9.0",
+        date = "Dec 31, 2026",
+        title = "Images, Videos & Profile Photo Upload Fix",
+        added = listOf(
+            "Change Username & Password (either one or both) under Profile & Settings → Username & Password — syncs directly with Supabase Auth so the new credentials work on other devices",
+            "Loading spinner on profile avatar inside Settings while uploading a new profile photo"
+        ),
+        fixed = listOf(
+            "Single-pass local temp file copy for picked images, videos, documents, and PFPs (fixes double-open URI failures on Android 7–9 / Vivo Y91)",
+            "Exact Content-Length uploads to Supabase Storage (eliminates unknown-length chunked transfer rejections for videos)",
+            "ARGB_8888 decode fallback + raw file upload fallback if RGB_565 image compression fails",
+            "Automatic JWT refresh & retry on HTTP 401 across all media/PFP uploads, plus visible error toasts on message insert failure"
+        )
+    ),
+    VersionChangelogEntry(
         version = "1.8.0",
         date = "Dec 31, 2026",
         title = "Invisible Message Bubble & Zalgo Name Fix",

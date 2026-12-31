@@ -152,6 +152,58 @@ class SupabaseClient(
         }
     }
 
+    suspend fun updateAuthCredentials(
+        accessToken: String,
+        newUsername: String?,
+        newPassword: String?
+    ): Result<String?> = withContext(Dispatchers.IO) {
+        runCatching {
+            val body = JSONObject()
+            if (!newUsername.isNullOrBlank()) {
+                val cleanUser = newUsername.trim().removePrefix("@").lowercase()
+                require(usernameRegex.matches(cleanUser)) {
+                    "Username must be 3–20 characters (letters, numbers, or _)."
+                }
+                body.put("email", "$cleanUser@xenon.app")
+                body.put("data", JSONObject().put("username", cleanUser))
+            }
+            if (!newPassword.isNullOrBlank()) {
+                require(newPassword.length >= 6) {
+                    "Password must be at least 6 characters."
+                }
+                body.put("password", newPassword)
+            }
+            require(body.length() > 0) { "Enter a new username or password." }
+
+            val req = Request.Builder()
+                .url("$baseUrl/auth/v1/user")
+                .addHeader("apikey", apiKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .addHeader("Content-Type", "application/json")
+                .put(body.toString().toRequestBody(jsonMedia))
+                .build()
+
+            http.newCall(req).execute().use { resp ->
+                val text = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    val lower = text.lowercase()
+                    if (resp.code == 422 || lower.contains("already") || lower.contains("exists")) {
+                        error("That username is already taken.")
+                    }
+                    error("HTTP ${resp.code}: ${extractError(text)}")
+                }
+                val json = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
+                // If Supabase queued an email change instead of applying immediately, warn clearly
+                val newEmailPending = json.optString("new_email").takeIf { it.isNotBlank() && it != "null" }
+                if (!newUsername.isNullOrBlank() && newEmailPending != null) {
+                    "pending:$newEmailPending"
+                } else {
+                    json.optString("email").takeIf { it.isNotBlank() && it != "null" }
+                }
+            }
+        }
+    }
+
     private fun parseAuthSession(j: JSONObject): AuthSession {
         val access = j.getString("access_token")
         val refresh = j.getString("refresh_token")
@@ -380,10 +432,11 @@ class SupabaseClient(
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val safePath = objectPath.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8") }
+            val cleanMime = mimeType.ifBlank { "application/octet-stream" }
             val req = authedRequest("$baseUrl/storage/v1/object/attachments/$safePath", token)
-                .addHeader("Content-Type", mimeType)
                 .addHeader("x-upsert", "true")
-                .post(bytes.toRequestBody(mimeType.toMediaType()))
+                .addHeader("cache-control", "3600")
+                .post(bytes.toRequestBody(cleanMime.toMediaType()))
                 .build()
             http.newCall(req).execute().use { resp ->
                 val text = resp.body?.string().orEmpty()
@@ -393,26 +446,24 @@ class SupabaseClient(
         }
     }
 
-    suspend fun uploadAttachmentStream(
+    suspend fun uploadAttachmentFile(
         token: String,
         objectPath: String,
-        contentResolver: android.content.ContentResolver,
-        uri: Uri,
-        mimeType: String,
-        knownLength: Long
+        file: java.io.File,
+        mimeType: String
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
+            if (!file.exists() || file.length() <= 0L) error("Selected file is empty or unreadable")
+            val cleanMime = mimeType.ifBlank { "application/octet-stream" }
             val safePath = objectPath.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8") }
-            val streamBody = object : okhttp3.RequestBody() {
-                override fun contentType() = mimeType.toMediaType()
-                override fun contentLength(): Long = if (knownLength > 0L) knownLength else -1L
+            val fileBody = object : okhttp3.RequestBody() {
+                override fun contentType() = cleanMime.toMediaType()
+                override fun contentLength(): Long = file.length()
                 override fun writeTo(sink: okio.BufferedSink) {
-                    val input = contentResolver.openInputStream(uri)
-                        ?: error("Could not open file stream")
-                    input.use { stream ->
+                    java.io.FileInputStream(file).use { input ->
                         val buffer = ByteArray(16 * 1024)
                         while (true) {
-                            val read = stream.read(buffer)
+                            val read = input.read(buffer)
                             if (read <= 0) break
                             sink.write(buffer, 0, read)
                         }
@@ -420,9 +471,9 @@ class SupabaseClient(
                 }
             }
             val req = authedRequest("$baseUrl/storage/v1/object/attachments/$safePath", token)
-                .addHeader("Content-Type", mimeType)
                 .addHeader("x-upsert", "true")
-                .post(streamBody)
+                .addHeader("cache-control", "3600")
+                .post(fileBody)
                 .build()
             http.newCall(req).execute().use { resp ->
                 val text = resp.body?.string().orEmpty()
@@ -432,17 +483,54 @@ class SupabaseClient(
         }
     }
 
-    fun compressImageFromUri(
+    /**
+     * Copies a content:// URI into a temporary local file in a single stream pass
+     * so low-RAM devices (e.g. Vivo Y91) never hit double-open URI failures or
+     * unknown-length chunked transfer rejections from Supabase Storage.
+     */
+    fun copyUriToTempFile(
+        cacheDir: java.io.File,
         contentResolver: android.content.ContentResolver,
         uri: Uri,
+        ext: String
+    ): java.io.File {
+        val dir = java.io.File(cacheDir, "uploads").apply { mkdirs() }
+        val tmp = java.io.File(dir, "tmp_${System.currentTimeMillis()}_${(1000..9999).random()}.$ext")
+        val input = contentResolver.openInputStream(uri)
+            ?: error("Could not read selected file")
+        input.use { src ->
+            java.io.FileOutputStream(tmp).use { dst ->
+                val buffer = ByteArray(16 * 1024)
+                var total = 0L
+                while (true) {
+                    val read = src.read(buffer)
+                    if (read <= 0) break
+                    dst.write(buffer, 0, read)
+                    total += read
+                    if (total > 104_857_600L) {
+                        tmp.delete()
+                        error("File exceeds 100 MB limit")
+                    }
+                }
+                dst.flush()
+            }
+        }
+        if (tmp.length() <= 0L) {
+            tmp.delete()
+            error("Selected file is empty")
+        }
+        return tmp
+    }
+
+    fun compressImageFile(
+        file: java.io.File,
         maxDim: Int,
         quality: Int,
         preferRgb565: Boolean
     ): ByteArray? {
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                ?: return null
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
             var sample = 1
             while (max(bounds.outWidth / sample, bounds.outHeight / sample) > maxDim * 2) {
@@ -452,9 +540,14 @@ class SupabaseClient(
                 inSampleSize = sample
                 inPreferredConfig = if (preferRgb565) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888
             }
-            val decoded = contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, opts)
-            } ?: return null
+            var decoded = BitmapFactory.decodeFile(file.absolutePath, opts)
+            if (decoded == null && preferRgb565) {
+                // Fallback to ARGB_8888 if RGB_565 fails on an unusual PNG/WebP/HEIC
+                opts.inPreferredConfig = Bitmap.Config.ARGB_8888
+                decoded = BitmapFactory.decodeFile(file.absolutePath, opts)
+            }
+            if (decoded == null) return null
+
             val largest = max(decoded.width, decoded.height)
             val scaled = if (largest > maxDim) {
                 val scale = maxDim.toFloat() / largest
@@ -471,8 +564,8 @@ class SupabaseClient(
             scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
             if (scaled !== decoded) scaled.recycle()
             decoded.recycle()
-            out.toByteArray()
-        } catch (_: Exception) {
+            out.toByteArray().takeIf { it.isNotEmpty() }
+        } catch (_: Throwable) {
             null
         }
     }

@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
             var showPollDialog by remember { mutableStateOf(false) }
             var showSettingsDialog by remember { mutableStateOf(false) }
             var showUpdatesDialog by remember { mutableStateOf(false) }
+            var showAccountDialog by remember { mutableStateOf(false) }
             var showNewChatDialog by remember { mutableStateOf(false) }
             var showAdminDialog by remember { mutableStateOf(false) }
             var showInfoSheet by remember { mutableStateOf(false) }
@@ -235,6 +236,7 @@ class MainActivity : ComponentActivity() {
                                 fontScale = state.fontScale,
                                 notificationsEnabled = state.notificationsEnabled,
                                 isRealtimeConnected = state.isRealtimeConnected,
+                                isUploading = state.isUploading,
                                 updateState = state.updateState,
                                 onSetDarkMode = viewModel::setDarkMode,
                                 onSetWallpaper = viewModel::setWallpaper,
@@ -247,10 +249,22 @@ class MainActivity : ComponentActivity() {
                                         viewModel.checkForUpdates(manual = true)
                                     }
                                 },
+                                onOpenAccount = {
+                                    showSettingsDialog = false
+                                    showAccountDialog = true
+                                },
                                 onSave = viewModel::updateProfileInfo,
                                 onPickPhoto = { uri -> viewModel.updateProfilePhoto(context, uri) },
                                 onLogout = viewModel::signOut,
                                 onDismiss = { showSettingsDialog = false }
+                            )
+                        }
+
+                        if (showAccountDialog && state.currentUser != null) {
+                            AccountCredentialsDialog(
+                                currentUsername = state.currentUser!!.username,
+                                onSave = viewModel::updateAccountCredentials,
+                                onDismiss = { showAccountDialog = false }
                             )
                         }
 

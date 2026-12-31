@@ -403,12 +403,14 @@ fun ProfileSettingsDialog(
     fontScale: FontScale,
     notificationsEnabled: Boolean,
     isRealtimeConnected: Boolean,
+    isUploading: Boolean,
     updateState: UpdateState,
     onSetDarkMode: (Boolean) -> Unit,
     onSetWallpaper: (ChatWallpaper) -> Unit,
     onSetFontScale: (FontScale) -> Unit,
     onSetNotifications: (Boolean) -> Unit,
     onOpenUpdates: () -> Unit,
+    onOpenAccount: () -> Unit,
     onSave: (String, String) -> Unit,
     onPickPhoto: (Uri) -> Unit,
     onLogout: () -> Unit,
@@ -438,8 +440,19 @@ fun ProfileSettingsDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(modifier = Modifier.clickable { pfpLauncher.launch("image/*") }) {
+                    Box(modifier = Modifier.clickable(enabled = !isUploading) { pfpLauncher.launch("image/*") }) {
                         UserAvatar(avatarUrl = user.avatarUrl, size = 56.dp)
+                        if (isUploading) {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0x99000000)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                            }
+                        }
                         Box(
                             modifier = Modifier
                                 .size(22.dp)
@@ -564,6 +577,47 @@ fun ProfileSettingsDialog(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(c.bgInput)
+                        .border(1.dp, c.border, RoundedCornerShape(10.dp))
+                        .clickable { onOpenAccount() }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Icon(
+                            imageVector = Icons.Filled.ManageAccounts,
+                            contentDescription = null,
+                            tint = c.accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = "Username & Password",
+                                color = c.textPrimary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Change username, password, or both",
+                                color = c.textMuted,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Filled.ChevronRight,
+                        contentDescription = null,
+                        tint = c.textMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
 
                 val updateSubtitle = when (updateState) {
                     is UpdateState.Checking -> "Checking for updates..."
@@ -1384,4 +1438,154 @@ private fun UpdateChangelogCard(info: UpdateInfo) {
         )
     }
 }
+
+@Composable
+fun AccountCredentialsDialog(
+    currentUsername: String,
+    onSave: (String, String, (Boolean, String) -> Unit) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val c = LocalXenonColors.current
+    var newUsername by remember(currentUsername) { mutableStateOf(currentUsername) }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = { if (!isSaving) onDismiss() },
+        shape = RoundedCornerShape(18.dp),
+        containerColor = c.bgHeader,
+        title = {
+            Text(
+                "Username & Password",
+                color = c.textPrimary,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 18.sp
+            )
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    "Change either your username, your password, or both. Changes sync to your account so you can log in on any other device.",
+                    color = c.textMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+                OutlinedTextField(
+                    value = newUsername,
+                    onValueChange = { raw ->
+                        newUsername = raw.filter { it.isLetterOrDigit() || it == '_' || it == '@' }
+                            .removePrefix("@")
+                            .take(20)
+                        errorText = null
+                    },
+                    label = { Text("Username", color = c.textMuted) },
+                    placeholder = { Text(currentUsername, color = c.textMuted) },
+                    singleLine = true,
+                    enabled = !isSaving,
+                    shape = RoundedCornerShape(10.dp),
+                    leadingIcon = { Icon(Icons.Filled.AlternateEmail, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp)) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = c.accent,
+                        unfocusedBorderColor = c.border,
+                        focusedTextColor = c.textPrimary,
+                        unfocusedTextColor = c.textPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = newPassword,
+                    onValueChange = { newPassword = it; errorText = null },
+                    label = { Text("New Password (optional)", color = c.textMuted) },
+                    placeholder = { Text("Leave blank to keep current", color = c.textMuted) },
+                    singleLine = true,
+                    enabled = !isSaving,
+                    shape = RoundedCornerShape(10.dp),
+                    leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = {
+                        IconButton(onClick = { showPassword = !showPassword }) {
+                            Icon(
+                                if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                contentDescription = "Toggle password visibility",
+                                tint = c.textMuted,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    },
+                    visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = c.accent,
+                        unfocusedBorderColor = c.border,
+                        focusedTextColor = c.textPrimary,
+                        unfocusedTextColor = c.textPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (newPassword.isNotBlank()) {
+                    OutlinedTextField(
+                        value = confirmPassword,
+                        onValueChange = { confirmPassword = it; errorText = null },
+                        label = { Text("Confirm New Password", color = c.textMuted) },
+                        singleLine = true,
+                        enabled = !isSaving,
+                        shape = RoundedCornerShape(10.dp),
+                        visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = c.accent,
+                            unfocusedBorderColor = c.border,
+                            focusedTextColor = c.textPrimary,
+                            unfocusedTextColor = c.textPrimary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                if (!errorText.isNullOrBlank()) {
+                    Text(
+                        text = errorText.orEmpty(),
+                        color = c.danger,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !isSaving,
+                onClick = {
+                    if (newPassword.isNotBlank() && newPassword != confirmPassword) {
+                        errorText = "Passwords do not match."
+                        return@Button
+                    }
+                    isSaving = true
+                    errorText = null
+                    onSave(newUsername, newPassword) { ok, message ->
+                        isSaving = false
+                        if (ok) onDismiss() else errorText = message
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = c.accent)
+            ) {
+                if (isSaving) {
+                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                } else {
+                    Text("Save Changes", color = Color.White)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !isSaving, onClick = onDismiss) {
+                Text("Cancel", color = c.textMuted)
+            }
+        }
+    )
+}
+
 

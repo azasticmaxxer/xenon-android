@@ -4,14 +4,19 @@
 
 To give every phone the best possible experience without sacrificing features, Xenon ships in **two separate, purpose-tuned release editions** compiled from the same unified codebase:
 
-## Direct APK Downloads (v1.8.0)
+## Direct APK Downloads (v1.9.0)
 
 **Both editions install and run on Android 7.0 through Android 15 (`minSdk 24`, `armeabi-v7a` + `arm64-v8a`)** — including the **Vivo Y91**! Both builds have **100% identical features and animations**; Legacy only tunes memory/image/cache limits for older devices:
 
-- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.8.0-Legacy-OldDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.8.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
-- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.8.0-Modern-NewDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.8.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
+- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.9.0-Legacy-OldDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.9.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
+- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.9.0-Modern-NewDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.9.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
 
-> **Already on `v1.5.0–v1.7.0`?** Open the **Updates** tab inside Xenon and tap **Check for updates** to install `v1.8.0` right from the app!
+> **Already on `v1.5.0–v1.8.0`?** Open the **Updates** tab inside Xenon and tap **Check for updates** to install `v1.9.0` right from the app!
+
+### What's New in v1.9.0 (Media/PFP Upload Fix & Account Credentials)
+- **Change Username & Password (`Profile & Settings → Username & Password`):** Update your username, your password, or both at once. Syncs directly to Supabase Auth (`PUT /auth/v1/user`) and `profiles` so your new credentials work immediately on any other device.
+- **Fixed Image, Video, Status Photo & Profile Photo Uploads:** Uses a single-pass temporary file copy (`copyUriToTempFile`) so Android `content://` URIs never fail on double-open, sends exact `Content-Length` to Supabase Storage instead of chunked transfers, falls back from `RGB_565` → `ARGB_8888` → raw file upload if compression fails, and retries once with a fresh JWT on `401`.
+- **Avatar Upload Spinner & Error Toasts:** Shows a progress spinner directly on the profile avatar inside Settings during PFP uploads and surfaces any `insertMessage` failure as a toast.
 
 ### What's New in v1.8.0 (Critical Visual Fix)
 - **Fixed Invisible Sent & Received Message Bubbles:** Replaced the non-convex `Outline.Generic` bubble shape (which caused Android 8.1 / Vivo Y91 HWUI to silently drop every first-in-group bubble!) with a convex `RoundedCornerShape` + crisp sibling `Canvas` speech-bubble tail—same exact WhatsApp look, 100% visible on every Android version.

@@ -662,52 +662,68 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
         val me = _state.value.currentUser ?: return
         val target = _state.value.activeChatId ?: return
         val replyId = _state.value.replyToMessage?.id
+        val appCtx = context.applicationContext
         _state.update { it.copy(isUploading = true, replyToMessage = null) }
         viewModelScope.launch {
+            var tempFile: java.io.File? = null
             try {
-                val token = ensureFreshToken() ?: return@launch
-                val cr = context.contentResolver
+                var token = ensureFreshToken() ?: error("Not signed in")
+                val cr = appCtx.contentResolver
                 val rawMime = cr.getType(uri) ?: when (kind) {
                     "image" -> "image/jpeg"
                     "video" -> "video/mp4"
                     "audio" -> "audio/mp4"
                     else -> "application/octet-stream"
                 }
-                val isGif = rawMime == "image/gif"
-                val shouldCompressImage = (kind == "image" || rawMime.startsWith("image/")) && !isGif
-                val finalMime = if (shouldCompressImage) "image/jpeg" else rawMime
-                val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(finalMime) ?: when (kind) {
+                val isGif = rawMime.equals("image/gif", ignoreCase = true)
+                val isImage = (kind == "image" || rawMime.startsWith("image/")) && !isGif
+                val rawExt = MimeTypeMap.getSingleton().getExtensionFromMimeType(rawMime) ?: when (kind) {
                     "image" -> "jpg"
                     "video" -> "mp4"
                     "audio" -> "m4a"
                     else -> "bin"
                 }
-                val objectPath = "${me.id}/${System.currentTimeMillis()}_${(1000..9999).random()}.$ext"
-                val publicUrl = if (shouldCompressImage) {
-                    val compressed = withContext(Dispatchers.IO) {
-                        client.compressImageFromUri(
-                            contentResolver = cr,
-                            uri = uri,
+
+                // Single-pass copy into local temp file so URI read permissions & Content-Length always succeed
+                tempFile = withContext(Dispatchers.IO) {
+                    client.copyUriToTempFile(appCtx.cacheDir, cr, uri, rawExt)
+                }
+
+                val compressed = if (isImage) {
+                    withContext(Dispatchers.IO) {
+                        client.compressImageFile(
+                            file = tempFile!!,
                             maxDim = BuildConfig.IMAGE_MAX_DIM,
                             quality = BuildConfig.IMAGE_QUALITY,
                             preferRgb565 = BuildConfig.LOW_MEMORY_MODE
                         )
-                    } ?: error("Could not process image")
-                    client.uploadAttachment(token, objectPath, compressed, finalMime).getOrThrow()
+                    }
+                } else null
+
+                val finalMime = if (compressed != null) "image/jpeg" else rawMime
+                val finalExt = if (compressed != null) "jpg" else rawExt
+                val objectPath = "${me.id}/${System.currentTimeMillis()}_${(1000..9999).random()}.$finalExt"
+
+                var uploadRes = if (compressed != null) {
+                    client.uploadAttachment(token, objectPath, compressed, finalMime)
                 } else {
-                    val knownSize = withContext(Dispatchers.IO) {
-                        runCatching {
-                            cr.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
-                        }.getOrDefault(-1L)
-                    }
-                    if (knownSize > 104_857_600L) {
-                        showToast("File exceeds 100 MB limit")
-                        return@launch
-                    }
-                    client.uploadAttachmentStream(token, objectPath, cr, uri, finalMime, knownSize).getOrThrow()
+                    client.uploadAttachmentFile(token, objectPath, tempFile!!, finalMime)
                 }
+                if (uploadRes.isFailure && uploadRes.exceptionOrNull()?.message.orEmpty().contains("401")) {
+                    val fresh = ensureFreshToken(forceRefresh = true)
+                    if (fresh != null) {
+                        token = fresh
+                        uploadRes = if (compressed != null) {
+                            client.uploadAttachment(token, objectPath, compressed, finalMime)
+                        } else {
+                            client.uploadAttachmentFile(token, objectPath, tempFile!!, finalMime)
+                        }
+                    }
+                }
+                val publicUrl = uploadRes.getOrThrow()
+
                 val label = when (kind) {
-                    "document" -> displayNameOverride ?: "Document.$ext"
+                    "document" -> displayNameOverride ?: "Document.$finalExt"
                     "voice" -> "Voice message"
                     else -> "Sent $kind"
                 }
@@ -722,10 +738,13 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
                     mediaType = finalMime
                 ).onSuccess { inserted ->
                     if (inserted != null) addOrIgnoreMessage(inserted)
+                }.onFailure { err ->
+                    showToast(err.message ?: "Failed saving message")
                 }
             } catch (e: Exception) {
                 showToast(e.message ?: "Upload failed")
             } finally {
+                tempFile?.delete()
                 _state.update { it.copy(isUploading = false) }
             }
         }
@@ -738,9 +757,17 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
         _state.update { it.copy(isUploading = true, replyToMessage = null) }
         viewModelScope.launch {
             try {
-                val token = ensureFreshToken() ?: return@launch
+                var token = ensureFreshToken() ?: error("Not signed in")
                 val objectPath = "${me.id}/${System.currentTimeMillis()}_voice.$ext"
-                val publicUrl = client.uploadAttachment(token, objectPath, bytes, mimeType).getOrThrow()
+                var uploadRes = client.uploadAttachment(token, objectPath, bytes, mimeType)
+                if (uploadRes.isFailure && uploadRes.exceptionOrNull()?.message.orEmpty().contains("401")) {
+                    val fresh = ensureFreshToken(forceRefresh = true)
+                    if (fresh != null) {
+                        token = fresh
+                        uploadRes = client.uploadAttachment(token, objectPath, bytes, mimeType)
+                    }
+                }
+                val publicUrl = uploadRes.getOrThrow()
                 playTone(isIncoming = false)
                 client.insertMessage(
                     token = token,
@@ -752,6 +779,8 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
                     mediaType = mimeType
                 ).onSuccess { inserted ->
                     if (inserted != null) addOrIgnoreMessage(inserted)
+                }.onFailure { err ->
+                    showToast(err.message ?: "Voice message send failed")
                 }
             } catch (e: Exception) {
                 showToast(e.message ?: "Voice upload failed")
@@ -784,23 +813,140 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
         }
     }
 
+    fun updateAccountCredentials(
+        newUsernameRaw: String,
+        newPasswordRaw: String,
+        onComplete: (Boolean, String) -> Unit
+    ) {
+        val me = _state.value.currentUser ?: run {
+            onComplete(false, "Not signed in.")
+            return
+        }
+        val cleanUserInput = newUsernameRaw.trim().removePrefix("@").lowercase()
+        val changingUser = cleanUserInput.isNotBlank() && cleanUserInput != me.username.lowercase()
+        val changingPass = newPasswordRaw.isNotBlank()
+
+        if (!changingUser && !changingPass) {
+            onComplete(false, "Change username, password, or both first.")
+            return
+        }
+        if (changingUser && !Regex("^[a-z0-9_]{3,20}$").matches(cleanUserInput)) {
+            onComplete(false, "Username must be 3–20 characters (letters, numbers, or _).")
+            return
+        }
+        if (changingUser && _state.value.profiles.any { it.id != me.id && it.username.equals(cleanUserInput, ignoreCase = true) }) {
+            onComplete(false, "That username is already taken.")
+            return
+        }
+        if (changingPass && newPasswordRaw.length < 6) {
+            onComplete(false, "Password must be at least 6 characters.")
+            return
+        }
+
+        viewModelScope.launch {
+            var token = ensureFreshToken() ?: run {
+                onComplete(false, "Session expired. Please log in again.")
+                return@launch
+            }
+            var res = client.updateAuthCredentials(
+                accessToken = token,
+                newUsername = if (changingUser) cleanUserInput else null,
+                newPassword = if (changingPass) newPasswordRaw else null
+            )
+            if (res.isFailure && res.exceptionOrNull()?.message.orEmpty().contains("401")) {
+                val fresh = ensureFreshToken(forceRefresh = true)
+                if (fresh != null) {
+                    token = fresh
+                    res = client.updateAuthCredentials(
+                        accessToken = token,
+                        newUsername = if (changingUser) cleanUserInput else null,
+                        newPassword = if (changingPass) newPasswordRaw else null
+                    )
+                }
+            }
+
+            res.onSuccess { authResp ->
+                val pendingChange = authResp?.startsWith("pending:") == true
+                if (changingUser && !pendingChange) {
+                    val patch = JSONObject().put("username", cleanUserInput)
+                    client.updateProfile(token, me.id, patch)
+                    store.saveLastUsername(cleanUserInput)
+                    val updated = me.copy(username = cleanUserInput)
+                    _state.update { s ->
+                        s.copy(
+                            currentUser = updated,
+                            lastUsername = cleanUserInput,
+                            profiles = s.profiles.map { if (it.id == me.id) updated else it }
+                        )
+                    }
+                }
+                // Refresh session token so local auth stays synced with new credentials
+                session?.refreshToken?.let { rt ->
+                    client.refreshSession(rt).getOrNull()?.let { refreshed ->
+                        session = refreshed
+                        store.saveSession(refreshed)
+                        realtime.updateAccessToken(refreshed.accessToken)
+                    }
+                }
+                val msg = when {
+                    pendingChange -> "Password updated, but Supabase requires email-change confirmation to rename username. Turn off 'Secure email change' in Supabase Auth → Email."
+                    changingUser && changingPass -> "Username & password updated! Use @$cleanUserInput and your new password on other devices."
+                    changingUser -> "Username changed to @$cleanUserInput! Use @$cleanUserInput on other devices."
+                    else -> "Password updated! Use your new password on other devices."
+                }
+                showToast(msg)
+                onComplete(!pendingChange, msg)
+            }.onFailure { err ->
+                val msg = err.message ?: "Could not update credentials."
+                onComplete(false, msg)
+            }
+        }
+    }
+
     fun updateProfilePhoto(context: Context, uri: Uri) {
         val me = _state.value.currentUser ?: return
+        val appCtx = context.applicationContext
         _state.update { it.copy(isUploading = true) }
         viewModelScope.launch {
+            var tempFile: java.io.File? = null
             try {
-                val token = ensureFreshToken() ?: return@launch
+                var token = ensureFreshToken() ?: error("Not signed in")
+                val cr = appCtx.contentResolver
+                val rawMime = cr.getType(uri) ?: "image/jpeg"
+                val rawExt = MimeTypeMap.getSingleton().getExtensionFromMimeType(rawMime) ?: "jpg"
+
+                tempFile = withContext(Dispatchers.IO) {
+                    client.copyUriToTempFile(appCtx.cacheDir, cr, uri, rawExt)
+                }
                 val compressed = withContext(Dispatchers.IO) {
-                    client.compressImageFromUri(
-                        contentResolver = context.contentResolver,
-                        uri = uri,
+                    client.compressImageFile(
+                        file = tempFile!!,
                         maxDim = BuildConfig.AVATAR_MAX_DIM,
                         quality = BuildConfig.AVATAR_QUALITY,
                         preferRgb565 = BuildConfig.LOW_MEMORY_MODE
                     )
-                } ?: error("Could not read image")
-                val path = "avatars/${me.id}/pfp_${System.currentTimeMillis()}.jpg"
-                val url = client.uploadAttachment(token, path, compressed, "image/jpeg").getOrThrow()
+                }
+                val finalMime = if (compressed != null) "image/jpeg" else rawMime
+                val finalExt = if (compressed != null) "jpg" else rawExt
+                val path = "avatars/${me.id}/pfp_${System.currentTimeMillis()}.$finalExt"
+
+                var uploadRes = if (compressed != null) {
+                    client.uploadAttachment(token, path, compressed, finalMime)
+                } else {
+                    client.uploadAttachmentFile(token, path, tempFile!!, finalMime)
+                }
+                if (uploadRes.isFailure && uploadRes.exceptionOrNull()?.message.orEmpty().contains("401")) {
+                    val fresh = ensureFreshToken(forceRefresh = true)
+                    if (fresh != null) {
+                        token = fresh
+                        uploadRes = if (compressed != null) {
+                            client.uploadAttachment(token, path, compressed, finalMime)
+                        } else {
+                            client.uploadAttachmentFile(token, path, tempFile!!, finalMime)
+                        }
+                    }
+                }
+                val url = uploadRes.getOrThrow()
                 client.updateProfile(token, me.id, JSONObject().put("avatar_url", url)).getOrThrow()
                 val updated = me.copy(avatarUrl = url)
                 _state.update { s ->
@@ -813,6 +959,7 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
             } catch (e: Exception) {
                 showToast(e.message ?: "Photo upload failed")
             } finally {
+                tempFile?.delete()
                 _state.update { it.copy(isUploading = false) }
             }
         }
@@ -862,21 +1009,48 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
 
     fun publishPhotoStatus(context: Context, uri: Uri, caption: String) {
         val me = _state.value.currentUser ?: return
+        val appCtx = context.applicationContext
         _state.update { it.copy(isUploading = true) }
         viewModelScope.launch {
+            var tempFile: java.io.File? = null
             try {
-                val token = ensureFreshToken() ?: return@launch
+                var token = ensureFreshToken() ?: error("Not signed in")
+                val cr = appCtx.contentResolver
+                val rawMime = cr.getType(uri) ?: "image/jpeg"
+                val rawExt = MimeTypeMap.getSingleton().getExtensionFromMimeType(rawMime) ?: "jpg"
+
+                tempFile = withContext(Dispatchers.IO) {
+                    client.copyUriToTempFile(appCtx.cacheDir, cr, uri, rawExt)
+                }
                 val compressed = withContext(Dispatchers.IO) {
-                    client.compressImageFromUri(
-                        contentResolver = context.contentResolver,
-                        uri = uri,
+                    client.compressImageFile(
+                        file = tempFile!!,
                         maxDim = BuildConfig.IMAGE_MAX_DIM,
                         quality = BuildConfig.IMAGE_QUALITY,
                         preferRgb565 = BuildConfig.LOW_MEMORY_MODE
                     )
-                } ?: error("Could not read image")
-                val path = "status/${me.id}/${System.currentTimeMillis()}.jpg"
-                val url = client.uploadAttachment(token, path, compressed, "image/jpeg").getOrThrow()
+                }
+                val finalMime = if (compressed != null) "image/jpeg" else rawMime
+                val finalExt = if (compressed != null) "jpg" else rawExt
+                val path = "status/${me.id}/${System.currentTimeMillis()}.$finalExt"
+
+                var uploadRes = if (compressed != null) {
+                    client.uploadAttachment(token, path, compressed, finalMime)
+                } else {
+                    client.uploadAttachmentFile(token, path, tempFile!!, finalMime)
+                }
+                if (uploadRes.isFailure && uploadRes.exceptionOrNull()?.message.orEmpty().contains("401")) {
+                    val fresh = ensureFreshToken(forceRefresh = true)
+                    if (fresh != null) {
+                        token = fresh
+                        uploadRes = if (compressed != null) {
+                            client.uploadAttachment(token, path, compressed, finalMime)
+                        } else {
+                            client.uploadAttachmentFile(token, path, tempFile!!, finalMime)
+                        }
+                    }
+                }
+                val url = uploadRes.getOrThrow()
                 val note = caption.trim().takeIf { it.isNotBlank() }
                 val patch = JSONObject()
                     .put("note_text", note ?: JSONObject.NULL)
@@ -894,6 +1068,7 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
             } catch (e: Exception) {
                 showToast(e.message ?: "Status upload failed")
             } finally {
+                tempFile?.delete()
                 _state.update { it.copy(isUploading = false) }
             }
         }
