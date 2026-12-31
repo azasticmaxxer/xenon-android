@@ -248,6 +248,84 @@ fun ForwardDialog(
 }
 
 @Composable
+fun NewChatDialog(
+    profiles: List<UserProfile>,
+    currentUserId: String,
+    onlineUserIds: Set<String>,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val c = LocalXenonColors.current
+    var q by remember { mutableStateOf("") }
+    val targets = remember(profiles, currentUserId, q) {
+        val lower = q.trim().lowercase()
+        val list = listOf(UserProfile("global", "Global Chat", "public")) + profiles.filter { it.id != currentUserId }
+        if (lower.isEmpty()) list else list.filter {
+            it.realName.lowercase().contains(lower) || it.username.lowercase().contains(lower)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(18.dp),
+        containerColor = if (c.isDark) Color(0xFF1F2C34) else Color.White,
+        title = { Text("Select contact", color = c.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 18.sp) },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
+                OutlinedTextField(
+                    value = q,
+                    onValueChange = { q = it },
+                    placeholder = { Text("Search name or @username...", color = c.textMuted) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = c.accent,
+                        unfocusedBorderColor = c.border,
+                        focusedTextColor = c.textPrimary,
+                        unfocusedTextColor = c.textPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+                )
+                LazyColumn {
+                    items(targets, key = { it.id }) { target ->
+                        val isOnline = target.id in onlineUserIds && !target.hideStatus
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onSelect(target.id); onDismiss() }
+                                .padding(horizontal = 6.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            UserAvatar(
+                                avatarUrl = target.avatarUrl,
+                                size = 40.dp,
+                                showOnlineDot = isOnline,
+                                isGlobal = target.id == "global"
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(target.realName, color = c.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    if (target.id == "global") "Public room for everyone"
+                                    else if (isOnline) "online · @${target.username}"
+                                    else "@${target.username}",
+                                    color = if (isOnline) c.accent else c.textMuted,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Close", color = c.textMuted) }
+        }
+    )
+}
+
+@Composable
 fun CreatePollDialog(
     onCreate: (String, List<String>) -> Unit,
     onDismiss: () -> Unit
@@ -922,18 +1000,31 @@ fun StatusViewerDialog(profile: UserProfile, onDismiss: () -> Unit) {
                     )
                 }
             }
-            Column(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(14.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(110.dp)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            colors = listOf(Color(0xAA000000), Color.Transparent)
+                        )
+                    )
+            )
+            Column(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp)) {
                 LinearProgressIndicator(
                     progress = { progress },
                     color = Color.White,
                     trackColor = Color.White.copy(alpha = 0.35f),
-                    modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp))
+                    modifier = Modifier.fillMaxWidth().height(2.5.dp).clip(RoundedCornerShape(2.dp))
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     UserAvatar(avatarUrl = profile.avatarUrl, size = 36.dp)
                     Spacer(Modifier.width(10.dp))
-                    Text(profile.realName, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(profile.realName, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("@${profile.username}", color = Color.White.copy(alpha = 0.78f), fontSize = 11.5.sp)
+                    }
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
                     }

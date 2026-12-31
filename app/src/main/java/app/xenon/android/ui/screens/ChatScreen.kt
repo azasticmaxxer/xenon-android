@@ -103,7 +103,6 @@ fun ChatScreen(
     onSendMessage: (String) -> Unit,
     onTyping: () -> Unit,
     onOpenInfo: () -> Unit,
-    onStartCall: (String, String, String?, Boolean) -> Unit,
     onToggleSearch: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onTogglePin: () -> Unit,
@@ -393,13 +392,7 @@ fun ChatScreen(
                         }
                     }
                     IconButton(onClick = onToggleSearch) {
-                        Icon(Icons.Filled.Search, contentDescription = "Search in chat", tint = c.textSecondary, modifier = Modifier.size(21.dp))
-                    }
-                    IconButton(onClick = { onStartCall(chatId, title, dmUser?.avatarUrl, false) }) {
-                        Icon(Icons.Filled.Call, contentDescription = "Voice call", tint = c.textSecondary, modifier = Modifier.size(20.dp))
-                    }
-                    IconButton(onClick = { onStartCall(chatId, title, dmUser?.avatarUrl, true) }) {
-                        Icon(Icons.Filled.Videocam, contentDescription = "Video call", tint = c.textSecondary, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Filled.Search, contentDescription = "Search in chat", tint = c.textPrimary, modifier = Modifier.size(22.dp))
                     }
                     Box {
                         IconButton(onClick = { menuExpanded = true }) {
@@ -536,31 +529,11 @@ fun ChatScreen(
                 .imePadding()
                 .background(wallpaperBg)
         ) {
-            // Cached dot wallpaper pattern (respects selected wallpaper preset)
+            // Authentic WhatsApp-style vector doodle wallpaper
             if (state.wallpaper.showDots) {
-                val dotColor = c.chatPattern
-                Spacer(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .drawWithCache {
-                            val step = BuildConfig.WALLPAPER_STEP_DP.dp.toPx()
-                            val radius = 1.2.dp.toPx()
-                            val points = mutableListOf<Offset>()
-                            var y = step / 2f
-                            while (y < size.height) {
-                                var x = step / 2f
-                                while (x < size.width) {
-                                    points.add(Offset(x, y))
-                                    x += step
-                                }
-                                y += step
-                            }
-                            onDrawBehind {
-                                for (p in points) {
-                                    drawCircle(dotColor, radius = radius, center = p)
-                                }
-                            }
-                        }
+                WhatsAppDoodleWallpaper(
+                    color = c.chatPattern,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
 

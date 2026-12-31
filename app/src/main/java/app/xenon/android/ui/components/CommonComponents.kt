@@ -93,18 +93,18 @@ class WhatsAppBubbleShape(
                 if (showTail) {
                     // Top edge out into WhatsApp outgoing right tail
                     lineTo(size.width - 1.5f, 0f)
-                    quadraticBezierTo(size.width + 0.5f, 0f, size.width - 1.2f, 2.2f)
+                    quadraticTo(size.width + 0.5f, 0f, size.width - 1.2f, 2.2f)
                     lineTo(bodyRight, t * 1.45f)
                 } else {
                     lineTo(bodyRight - r, 0f)
-                    quadraticBezierTo(bodyRight, 0f, bodyRight, r)
+                    quadraticTo(bodyRight, 0f, bodyRight, r)
                 }
                 lineTo(bodyRight, size.height - r)
-                quadraticBezierTo(bodyRight, size.height, bodyRight - r, size.height)
+                quadraticTo(bodyRight, size.height, bodyRight - r, size.height)
                 lineTo(r, size.height)
-                quadraticBezierTo(0f, size.height, 0f, size.height - r)
+                quadraticTo(0f, size.height, 0f, size.height - r)
                 lineTo(0f, r)
-                quadraticBezierTo(0f, 0f, r, 0f)
+                quadraticTo(0f, 0f, r, 0f)
             } else {
                 val bodyLeft = t
                 if (showTail) {
@@ -115,18 +115,18 @@ class WhatsAppBubbleShape(
                     moveTo(bodyLeft + r, 0f)
                     lineTo(size.width - r, 0f)
                 }
-                quadraticBezierTo(size.width, 0f, size.width, r)
+                quadraticTo(size.width, 0f, size.width, r)
                 lineTo(size.width, size.height - r)
-                quadraticBezierTo(size.width, size.height, size.width - r, size.height)
+                quadraticTo(size.width, size.height, size.width - r, size.height)
                 lineTo(bodyLeft + r, size.height)
-                quadraticBezierTo(bodyLeft, size.height, bodyLeft, size.height - r)
+                quadraticTo(bodyLeft, size.height, bodyLeft, size.height - r)
                 if (showTail) {
                     lineTo(bodyLeft, t * 1.45f)
                     lineTo(1.2f, 2.2f)
-                    quadraticBezierTo(-0.5f, 0f, 1.5f, 0f)
+                    quadraticTo(-0.5f, 0f, 1.5f, 0f)
                 } else {
                     lineTo(bodyLeft, r)
-                    quadraticBezierTo(bodyLeft, 0f, bodyLeft + r, 0f)
+                    quadraticTo(bodyLeft, 0f, bodyLeft + r, 0f)
                 }
             }
             close()
@@ -677,3 +677,116 @@ fun formatDateChip(ms: Long): String {
         else -> SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(ms)).uppercase(Locale.getDefault())
     }
 }
+
+/**
+ * Cached WhatsApp-style subtle doodle wallpaper drawn with vector strokes
+ * (chat bubbles, hearts, stars, crescents, music notes, envelopes, lightning).
+ */
+@Composable
+fun WhatsAppDoodleWallpaper(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    androidx.compose.foundation.Canvas(modifier = modifier) {
+        val tile = 92.dp.toPx()
+        val stroke = Stroke(width = 1.25.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val cols = (size.width / tile).toInt() + 1
+        val rows = (size.height / tile).toInt() + 1
+
+        for (r in 0..rows) {
+            for (col in 0..cols) {
+                val ox = col * tile + (if (r % 2 == 1) tile * 0.45f else 0f)
+                val oy = r * tile
+                val variant = (r * 3 + col * 5) % 4
+
+                // Tiny chat bubble
+                val bx = ox + 14.dp.toPx()
+                val by = oy + 16.dp.toPx()
+                val bubble = Path().apply {
+                    addRoundRect(
+                        androidx.compose.ui.geometry.RoundRect(
+                            left = bx,
+                            top = by,
+                            right = bx + 18.dp.toPx(),
+                            bottom = by + 13.dp.toPx(),
+                            cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
+                        )
+                    )
+                }
+                drawPath(bubble, color = color, style = stroke)
+
+                // Small 4-point sparkle
+                val sx = ox + 58.dp.toPx()
+                val sy = oy + 20.dp.toPx()
+                val sr = 6.dp.toPx()
+                val star = Path().apply {
+                    moveTo(sx, sy - sr)
+                    quadraticTo(sx, sy, sx + sr, sy)
+                    quadraticTo(sx, sy, sx, sy + sr)
+                    quadraticTo(sx, sy, sx - sr, sy)
+                    quadraticTo(sx, sy, sx, sy - sr)
+                    close()
+                }
+                drawPath(star, color = color, style = stroke)
+
+                // Subtle alternate icon per cell
+                val lx = ox + 28.dp.toPx()
+                val ly = oy + 58.dp.toPx()
+                when (variant) {
+                    0 -> {
+                        // Heart
+                        val h = 7.dp.toPx()
+                        val heart = Path().apply {
+                            moveTo(lx, ly + h * 0.85f)
+                            quadraticTo(lx - h * 1.4f, ly - h * 0.1f, lx - h * 0.5f, ly - h * 0.7f)
+                            quadraticTo(lx, ly - h * 0.9f, lx, ly - h * 0.2f)
+                            quadraticTo(lx, ly - h * 0.9f, lx + h * 0.5f, ly - h * 0.7f)
+                            quadraticTo(lx + h * 1.4f, ly - h * 0.1f, lx, ly + h * 0.85f)
+                            close()
+                        }
+                        drawPath(heart, color = color, style = stroke)
+                    }
+                    1 -> {
+                        // Crescent / circle ring
+                        drawCircle(color = color, radius = 6.dp.toPx(), center = Offset(lx, ly), style = stroke)
+                        drawCircle(color = color, radius = 2.dp.toPx(), center = Offset(lx + 11.dp.toPx(), ly - 6.dp.toPx()))
+                    }
+                    2 -> {
+                        // Envelope
+                        val ew = 16.dp.toPx()
+                        val eh = 11.dp.toPx()
+                        drawRoundRect(
+                            color = color,
+                            topLeft = Offset(lx - ew / 2f, ly - eh / 2f),
+                            size = Size(ew, eh),
+                            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+                            style = stroke
+                        )
+                        val flap = Path().apply {
+                            moveTo(lx - ew / 2f, ly - eh / 2f)
+                            lineTo(lx, ly + 1.dp.toPx())
+                            lineTo(lx + ew / 2f, ly - eh / 2f)
+                        }
+                        drawPath(flap, color = color, style = stroke)
+                    }
+                    else -> {
+                        // Paper plane / send arrow
+                        val plane = Path().apply {
+                            moveTo(lx - 8.dp.toPx(), ly - 3.dp.toPx())
+                            lineTo(lx + 9.dp.toPx(), ly - 7.dp.toPx())
+                            lineTo(lx + 1.dp.toPx(), ly + 8.dp.toPx())
+                            lineTo(lx - 1.dp.toPx(), ly + 1.dp.toPx())
+                            close()
+                        }
+                        drawPath(plane, color = color, style = stroke)
+                    }
+                }
+
+                // Micro dot accents
+                drawCircle(color = color, radius = 1.6.dp.toPx(), center = Offset(ox + 72.dp.toPx(), oy + 56.dp.toPx()))
+                drawCircle(color = color, radius = 1.3.dp.toPx(), center = Offset(ox + 44.dp.toPx(), oy + 78.dp.toPx()))
+            }
+        }
+    }
+}
+

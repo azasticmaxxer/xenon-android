@@ -37,7 +37,7 @@ class XenonApp : Application(), ImageLoaderFactory {
             }
             .bitmapConfig(if (lowMem) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888)
             .allowRgb565(lowMem)
-            .crossfade(!lowMem)
+            .crossfade(true)
             .build()
     }
 }

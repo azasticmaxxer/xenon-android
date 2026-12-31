@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
             var showPollDialog by remember { mutableStateOf(false) }
             var showSettingsDialog by remember { mutableStateOf(false) }
             var showUpdatesDialog by remember { mutableStateOf(false) }
+            var showNewChatDialog by remember { mutableStateOf(false) }
             var showAdminDialog by remember { mutableStateOf(false) }
             var showInfoSheet by remember { mutableStateOf(false) }
             var showCreateStatusDialog by remember { mutableStateOf(false) }
@@ -120,13 +121,17 @@ class MainActivity : ComponentActivity() {
                                 onSelectFilter = viewModel::selectFilter,
                                 onSearchChange = viewModel::setSearchQuery,
                                 onOpenChat = viewModel::openChat,
+                                onOpenNewChat = { showNewChatDialog = true },
                                 onToggleTheme = viewModel::toggleDarkMode,
                                 onToggleHideStatus = viewModel::toggleHideStatus,
                                 onOpenSettings = { showSettingsDialog = true },
                                 onOpenAdmin = { showAdminDialog = true },
                                 onOpenCreateStatus = { showCreateStatusDialog = true },
                                 onViewStatus = { viewingStatusProfile = it },
-                                onClearStatus = viewModel::clearStatus
+                                onClearStatus = viewModel::clearStatus,
+                                onCheckUpdates = { viewModel.checkForUpdates(manual = true) },
+                                onDownloadUpdate = { info -> viewModel.downloadAndInstallUpdate(context, info) },
+                                onInstallUpdate = { viewModel.installReadyUpdate(context) }
                             )
                         } else {
                             ChatScreen(
@@ -136,7 +141,6 @@ class MainActivity : ComponentActivity() {
                                 onSendMessage = viewModel::sendTextMessage,
                                 onTyping = viewModel::notifyTyping,
                                 onOpenInfo = { showInfoSheet = true },
-                                onStartCall = viewModel::startCall,
                                 onToggleSearch = viewModel::toggleInChatSearch,
                                 onSearchQueryChange = viewModel::setInChatSearchQuery,
                                 onTogglePin = { viewModel.togglePinned(activeChatId) },
@@ -248,6 +252,16 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
+                        if (showNewChatDialog) {
+                            NewChatDialog(
+                                profiles = state.profiles,
+                                currentUserId = state.currentUser?.id.orEmpty(),
+                                onlineUserIds = state.onlineUserIds,
+                                onSelect = { target -> viewModel.openChat(target) },
+                                onDismiss = { showNewChatDialog = false }
+                            )
+                        }
+
                         if (showUpdatesDialog) {
                             UpdatesDialog(
                                 updateState = state.updateState,
@@ -305,10 +319,6 @@ class MainActivity : ComponentActivity() {
 
                         state.mediaViewer?.let { payload ->
                             MediaViewerDialog(payload = payload, onDismiss = { viewModel.setMediaViewer(null) })
-                        }
-
-                        state.activeCall?.let { call ->
-                            CallOverlayDialog(call = call, onEnd = viewModel::endCall)
                         }
                     }
 

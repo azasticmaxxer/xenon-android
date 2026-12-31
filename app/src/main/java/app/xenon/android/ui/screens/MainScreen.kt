@@ -8,11 +8,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.Chat
@@ -23,23 +25,37 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.xenon.android.BuildConfig
 import app.xenon.android.XenonUiState
 import app.xenon.android.data.*
 import app.xenon.android.ui.components.UserAvatar
 import app.xenon.android.ui.components.WhatsAppTicks
 import app.xenon.android.ui.components.formatTimeShort
 import app.xenon.android.ui.theme.LocalXenonColors
+import coil.compose.AsyncImage
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private val InstagramRingBrush = Brush.linearGradient(
+    colors = listOf(
+        Color(0xFFF58529),
+        Color(0xFFDD2A7B),
+        Color(0xFF8134AF),
+        Color(0xFF515BD4)
+    )
+)
 
 @Composable
 fun MainScreen(
@@ -48,17 +64,22 @@ fun MainScreen(
     onSelectFilter: (ChatFilter) -> Unit,
     onSearchChange: (String) -> Unit,
     onOpenChat: (String) -> Unit,
+    onOpenNewChat: () -> Unit,
     onToggleTheme: () -> Unit,
     onToggleHideStatus: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAdmin: () -> Unit,
     onOpenCreateStatus: () -> Unit,
     onViewStatus: (UserProfile) -> Unit,
-    onClearStatus: () -> Unit
+    onClearStatus: () -> Unit,
+    onCheckUpdates: () -> Unit,
+    onDownloadUpdate: (UpdateInfo) -> Unit,
+    onInstallUpdate: () -> Unit
 ) {
     val c = LocalXenonColors.current
     val me = state.currentUser
     val totalUnread = remember(state.unreadCounts) { state.unreadCounts.values.sum() }
+    var menuExpanded by remember { mutableStateOf(false) }
 
     val globalLastMsg = remember(state.messages, state.chatPrefs.clearedAt) {
         val cleared = state.chatPrefs.clearedAt["global"] ?: 0L
@@ -151,17 +172,23 @@ fun MainScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(60.dp)
-                        .padding(horizontal = 16.dp),
+                        .height(58.dp)
+                        .padding(start = if (state.activeTab == MainTab.ARCHIVED) 4.dp else 16.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (state.activeTab == MainTab.ARCHIVED) {
+                            IconButton(onClick = { onSelectTab(MainTab.CHATS) }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = c.textPrimary)
+                            }
+                        }
                         Crossfade(
                             targetState = when (state.activeTab) {
                                 MainTab.CHATS -> "Xenon"
-                                MainTab.STATUS -> "Updates"
+                                MainTab.STATUS -> "Status"
                                 MainTab.STARRED -> "Starred"
+                                MainTab.UPDATES -> "Updates"
                                 MainTab.ARCHIVED -> "Archived"
                             },
                             animationSpec = tween(180),
@@ -170,71 +197,121 @@ fun MainScreen(
                             Text(
                                 text = title,
                                 color = if (state.activeTab == MainTab.CHATS && !c.isDark) c.accent else c.textPrimary,
-                                fontSize = 22.sp,
+                                fontSize = 22.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.3).sp
                             )
                         }
-                        val statusColor by animateColorAsState(
-                            targetValue = if (state.isRealtimeConnected) c.accent else Color(0xFFF59E0B),
-                            animationSpec = tween(280),
-                            label = "connDot"
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(7.5.dp)
-                                .clip(CircleShape)
-                                .background(statusColor)
-                        )
+                        if (state.activeTab == MainTab.CHATS) {
+                            val statusColor by animateColorAsState(
+                                targetValue = if (state.isRealtimeConnected) c.accent else Color(0xFFF59E0B),
+                                animationSpec = tween(280),
+                                label = "connDot"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(statusColor)
+                            )
+                        }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        IconButton(onClick = onToggleHideStatus) {
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onOpenCreateStatus) {
                             Icon(
-                                imageVector = if (me?.hideStatus == true) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                contentDescription = "Toggle online visibility",
-                                tint = if (me?.hideStatus == true) c.textMuted else c.accent,
-                                modifier = Modifier.size(21.dp)
+                                imageVector = Icons.Outlined.PhotoCamera,
+                                contentDescription = "New status",
+                                tint = c.textPrimary,
+                                modifier = Modifier.size(23.dp)
                             )
                         }
                         IconButton(onClick = onToggleTheme) {
                             Icon(
-                                imageVector = if (c.isDark) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+                                imageVector = if (c.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
                                 contentDescription = "Toggle theme",
-                                tint = c.textSecondary,
+                                tint = c.textPrimary,
                                 modifier = Modifier.size(21.dp)
                             )
                         }
-                        if (me?.isAdmin == true) {
-                            IconButton(onClick = onOpenAdmin) {
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }) {
                                 Icon(
-                                    imageVector = Icons.Filled.Shield,
-                                    contentDescription = "Admin directory",
-                                    tint = c.textSecondary,
-                                    modifier = Modifier.size(21.dp)
+                                    imageVector = Icons.Filled.MoreVert,
+                                    contentDescription = "Menu",
+                                    tint = c.textPrimary,
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
-                        }
-                        Spacer(Modifier.width(4.dp))
-                        Box(modifier = Modifier.clickable(onClick = onOpenSettings)) {
-                            UserAvatar(
-                                avatarUrl = me?.avatarUrl,
-                                size = 34.dp,
-                                modifier = Modifier.border(1.5.dp, c.border, CircleShape)
-                            )
-                            if (state.updateState.hasActionableUpdate) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .align(Alignment.TopEnd)
-                                        .clip(CircleShape)
-                                        .background(c.accent)
-                                        .border(1.5.dp, c.bgHeader, CircleShape)
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                                containerColor = if (c.isDark) Color(0xFF1F2C34) else Color.White
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("New chat", color = c.textPrimary) },
+                                    onClick = { menuExpanded = false; onOpenNewChat() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Archived chats", color = c.textPrimary) },
+                                    onClick = { menuExpanded = false; onSelectTab(MainTab.ARCHIVED) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (me?.hideStatus == true) "Show online status" else "Hide online status", color = c.textPrimary) },
+                                    onClick = { menuExpanded = false; onToggleHideStatus() }
+                                )
+                                if (me?.isAdmin == true) {
+                                    DropdownMenuItem(
+                                        text = { Text("Admin directory", color = c.textPrimary) },
+                                        onClick = { menuExpanded = false; onOpenAdmin() }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("Check updates", color = c.textPrimary) },
+                                    onClick = { menuExpanded = false; onSelectTab(MainTab.UPDATES); onCheckUpdates() }
+                                )
+                                HorizontalDivider(color = c.border, thickness = 0.5.dp)
+                                DropdownMenuItem(
+                                    text = { Text("Settings", color = c.textPrimary) },
+                                    onClick = { menuExpanded = false; onOpenSettings() }
                                 )
                             }
                         }
                     }
                 }
-                HorizontalDivider(color = c.headerDivider, thickness = 0.75.dp)
+            }
+        },
+        floatingActionButton = {
+            if (state.activeTab == MainTab.CHATS) {
+                FloatingActionButton(
+                    onClick = onOpenNewChat,
+                    containerColor = c.accent,
+                    contentColor = Color.White,
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.AddComment,
+                        contentDescription = "New chat",
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            } else if (state.activeTab == MainTab.STATUS) {
+                FloatingActionButton(
+                    onClick = onOpenCreateStatus,
+                    containerColor = c.accent,
+                    contentColor = Color.White,
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PhotoCamera,
+                        contentDescription = "Add story",
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
         },
         bottomBar = {
@@ -242,11 +319,11 @@ fun MainScreen(
                 HorizontalDivider(color = c.headerDivider, thickness = 0.75.dp)
                 NavigationBar(
                     containerColor = c.bgRail,
-                    contentColor = c.textSecondary,
+                    contentColor = c.textPrimary,
                     tonalElevation = 0.dp
                 ) {
                     NavigationBarItem(
-                        selected = state.activeTab == MainTab.CHATS,
+                        selected = state.activeTab == MainTab.CHATS || state.activeTab == MainTab.ARCHIVED,
                         onClick = { onSelectTab(MainTab.CHATS) },
                         icon = {
                             BadgedBox(badge = {
@@ -257,12 +334,16 @@ fun MainScreen(
                                 }
                             }) {
                                 Icon(
-                                    if (state.activeTab == MainTab.CHATS) Icons.AutoMirrored.Filled.Chat else Icons.AutoMirrored.Outlined.Chat,
+                                    if (state.activeTab == MainTab.CHATS || state.activeTab == MainTab.ARCHIVED) {
+                                        Icons.AutoMirrored.Filled.Chat
+                                    } else {
+                                        Icons.AutoMirrored.Outlined.Chat
+                                    },
                                     contentDescription = "Chats"
                                 )
                             }
                         },
-                        label = { Text("Chats", fontSize = 11.sp, fontWeight = FontWeight.Medium) },
+                        label = { Text("Chats", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) },
                         colors = navItemColors()
                     )
                     NavigationBarItem(
@@ -271,10 +352,10 @@ fun MainScreen(
                         icon = {
                             Icon(
                                 if (state.activeTab == MainTab.STATUS) Icons.Filled.DonutLarge else Icons.Outlined.DonutLarge,
-                                contentDescription = "Updates"
+                                contentDescription = "Status"
                             )
                         },
-                        label = { Text("Updates", fontSize = 11.sp, fontWeight = FontWeight.Medium) },
+                        label = { Text("Status", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) },
                         colors = navItemColors()
                     )
                     NavigationBarItem(
@@ -286,19 +367,25 @@ fun MainScreen(
                                 contentDescription = "Starred"
                             )
                         },
-                        label = { Text("Starred", fontSize = 11.sp, fontWeight = FontWeight.Medium) },
+                        label = { Text("Starred", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) },
                         colors = navItemColors()
                     )
                     NavigationBarItem(
-                        selected = state.activeTab == MainTab.ARCHIVED,
-                        onClick = { onSelectTab(MainTab.ARCHIVED) },
+                        selected = state.activeTab == MainTab.UPDATES,
+                        onClick = { onSelectTab(MainTab.UPDATES) },
                         icon = {
-                            Icon(
-                                if (state.activeTab == MainTab.ARCHIVED) Icons.Filled.Archive else Icons.Outlined.Archive,
-                                contentDescription = "Archived"
-                            )
+                            BadgedBox(badge = {
+                                if (state.updateState.hasActionableUpdate) {
+                                    Badge(containerColor = c.accent, modifier = Modifier.size(8.dp))
+                                }
+                            }) {
+                                Icon(
+                                    if (state.activeTab == MainTab.UPDATES) Icons.Filled.SystemUpdate else Icons.Outlined.SystemUpdate,
+                                    contentDescription = "Updates"
+                                )
+                            }
                         },
-                        label = { Text("Archived", fontSize = 11.sp, fontWeight = FontWeight.Medium) },
+                        label = { Text("Updates", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) },
                         colors = navItemColors()
                     )
                 }
@@ -317,31 +404,31 @@ fun MainScreen(
             Column(modifier = Modifier.fillMaxSize()) {
                 when (tab) {
                     MainTab.CHATS, MainTab.ARCHIVED -> {
-                        // Formal Search Bar
+                        // Exact WhatsApp rounded pill search bar
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 9.dp)
+                                .padding(horizontal = 14.dp, vertical = 6.dp)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(if (c.isDark) c.bgHeader else Color(0xFFF0F2F5))
-                                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                                    .clip(RoundedCornerShape(26.dp))
+                                    .background(c.bgInput)
+                                    .padding(horizontal = 16.dp, vertical = 11.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Filled.Search, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Filled.Search, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(10.dp))
                                 Box(modifier = Modifier.weight(1f)) {
                                     if (state.searchQuery.isEmpty()) {
-                                        Text("Search conversations...", color = c.textMuted, fontSize = 14.sp)
+                                        Text("Search Xenon...", color = c.textMuted, fontSize = 15.sp)
                                     }
                                     BasicTextField(
                                         value = state.searchQuery,
                                         onValueChange = onSearchChange,
                                         singleLine = true,
-                                        textStyle = TextStyle(color = c.textPrimary, fontSize = 14.sp),
+                                        textStyle = TextStyle(color = c.textPrimary, fontSize = 15.sp),
                                         cursorBrush = SolidColor(c.accent),
                                         modifier = Modifier.fillMaxWidth()
                                     )
@@ -357,12 +444,12 @@ fun MainScreen(
                             }
                         }
 
-                        // Filter Pills (Chats tab only)
+                        // WhatsApp Filter Chips (Chats tab)
                         if (tab == MainTab.CHATS) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                                    .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 10.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 listOf(
@@ -372,12 +459,12 @@ fun MainScreen(
                                 ).forEach { (filter, label) ->
                                     val selected = state.chatFilter == filter
                                     val pillBg by animateColorAsState(
-                                        targetValue = if (selected) c.accent.copy(alpha = if (c.isDark) 0.24f else 0.16f) else c.bgHeader,
+                                        targetValue = if (selected) c.accent.copy(alpha = if (c.isDark) 0.28f else 0.18f) else c.bgInput,
                                         animationSpec = tween(180),
                                         label = "pillBg"
                                     )
                                     val pillText by animateColorAsState(
-                                        targetValue = if (selected) c.accent else c.textMuted,
+                                        targetValue = if (selected) (if (c.isDark) Color(0xFFD9FDD3) else Color(0xFF0A5C36)) else c.textMuted,
                                         animationSpec = tween(180),
                                         label = "pillTxt"
                                     )
@@ -385,61 +472,58 @@ fun MainScreen(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(999.dp))
                                             .background(pillBg)
-                                            .border(
-                                                width = 1.dp,
-                                                color = if (selected) c.accent.copy(alpha = 0.35f) else c.border.copy(alpha = 0.55f),
-                                                shape = RoundedCornerShape(999.dp)
-                                            )
                                             .clickable { onSelectFilter(filter) }
-                                            .padding(horizontal = 15.dp, vertical = 6.dp)
+                                            .padding(horizontal = 15.dp, vertical = 6.5.dp)
                                     ) {
                                         Text(
                                             text = label,
                                             color = pillText,
-                                            fontSize = 12.5.sp,
+                                            fontSize = 13.sp,
                                             fontWeight = FontWeight.Medium
                                         )
                                     }
                                 }
                             }
-                            HorizontalDivider(color = c.headerDivider, thickness = 0.5.dp)
                         }
 
-                        LazyColumn(modifier = Modifier.fillMaxSize()) {
-                            // Archived shortcut row
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 84.dp)
+                        ) {
+                            // Archived row at top of Chats (just like WhatsApp)
                             if (tab == MainTab.CHATS && state.chatPrefs.archived.isNotEmpty()) {
                                 item(key = "archived_shortcut") {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable { onSelectTab(MainTab.ARCHIVED) }
-                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                            .padding(horizontal = 18.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .clip(CircleShape)
-                                                .background(c.bgInput),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(Icons.Filled.Archive, contentDescription = null, tint = c.accent, modifier = Modifier.size(22.dp))
-                                        }
-                                        Spacer(Modifier.width(12.dp))
-                                        Text("Archived", color = c.textPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                                        Icon(
+                                            Icons.Outlined.Archive,
+                                            contentDescription = null,
+                                            tint = c.textMuted,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Spacer(Modifier.width(24.dp))
+                                        Text(
+                                            "Archived",
+                                            color = c.textPrimary,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.weight(1f)
+                                        )
                                         Text(
                                             state.chatPrefs.archived.size.toString(),
                                             color = c.accent,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.padding(end = 4.dp)
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                     }
-                                    HorizontalDivider(color = c.border.copy(alpha = 0.4f), thickness = 0.5.dp, modifier = Modifier.padding(start = 76.dp))
                                 }
                             }
 
-                            // Global Chat row
                             val showGlobal = (tab == MainTab.CHATS && "global" !in state.chatPrefs.archived) ||
                                 (tab == MainTab.ARCHIVED && "global" in state.chatPrefs.archived)
                             if (showGlobal && (state.searchQuery.isBlank() || "global chat".contains(state.searchQuery.lowercase()))) {
@@ -493,16 +577,16 @@ fun MainScreen(
                             EmptyStatePanel(
                                 icon = Icons.Outlined.StarOutline,
                                 title = "No starred messages",
-                                subtitle = "Long-press any message in a chat and choose Star to bookmark it here."
+                                subtitle = "Long-press any message in a chat and choose Star to save it here."
                             )
                         } else {
-                            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp)) {
+                            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(22.dp))
-                                        .background(if (c.isDark) c.bgHeader else Color(0xFFF0F2F5))
-                                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                                        .clip(RoundedCornerShape(26.dp))
+                                        .background(c.bgInput)
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(Icons.Filled.Search, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(18.dp))
@@ -574,12 +658,21 @@ fun MainScreen(
                     }
 
                     MainTab.STATUS -> {
-                        StatusTabContent(
+                        InstagramStatusTabContent(
                             me = me,
                             profiles = state.profiles,
                             onOpenCreateStatus = onOpenCreateStatus,
                             onViewStatus = onViewStatus,
                             onClearStatus = onClearStatus
+                        )
+                    }
+
+                    MainTab.UPDATES -> {
+                        UpdatesTabContent(
+                            updateState = state.updateState,
+                            onCheckUpdates = onCheckUpdates,
+                            onDownloadUpdate = onDownloadUpdate,
+                            onInstallUpdate = onInstallUpdate
                         )
                     }
                 }
@@ -604,128 +697,124 @@ private fun EmptyStatePanel(
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(58.dp)
                 .clip(CircleShape)
-                .background(c.bgHeader),
+                .background(c.bgInput),
             contentAlignment = Alignment.Center
         ) {
             Icon(icon, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(26.dp))
         }
         Spacer(Modifier.height(4.dp))
-        Text(title, color = c.textPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-        Text(subtitle, color = c.textMuted, fontSize = 13.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
+        Text(title, color = c.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(subtitle, color = c.textMuted, fontSize = 13.5.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
 private fun navItemColors() = NavigationBarItemDefaults.colors(
-    selectedIconColor = LocalXenonColors.current.accent,
-    selectedTextColor = LocalXenonColors.current.accent,
-    indicatorColor = LocalXenonColors.current.accent.copy(alpha = 0.16f),
-    unselectedIconColor = LocalXenonColors.current.textSecondary,
+    selectedIconColor = if (LocalXenonColors.current.isDark) Color(0xFFD9FDD3) else Color(0xFF0A5C36),
+    selectedTextColor = LocalXenonColors.current.textPrimary,
+    indicatorColor = LocalXenonColors.current.accent.copy(alpha = if (LocalXenonColors.current.isDark) 0.28f else 0.2f),
+    unselectedIconColor = LocalXenonColors.current.textPrimary.copy(alpha = 0.78f),
     unselectedTextColor = LocalXenonColors.current.textMuted
 )
 
 @Composable
 private fun ChatRowItem(row: ChatListRow, onClick: () -> Unit) {
     val c = LocalXenonColors.current
-    Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            UserAvatar(
-                avatarUrl = row.avatarUrl,
-                size = 50.dp,
-                showOnlineDot = row.isOnline,
-                isGlobal = row.isGlobal
-            )
-            Spacer(Modifier.width(13.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = row.name,
-                            color = c.textPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (row.lastTimeMs > 0L) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = formatTimeShort(row.lastTimeMs),
-                            color = if (row.unreadCount > 0) c.accent else c.textMuted,
-                            fontSize = 11.5.sp,
-                            fontWeight = if (row.unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal
-                        )
-                    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        UserAvatar(
+            avatarUrl = row.avatarUrl,
+            size = 52.dp,
+            showOnlineDot = row.isOnline,
+            isGlobal = row.isGlobal
+        )
+        Spacer(Modifier.width(13.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = row.name,
+                    color = c.textPrimary,
+                    fontSize = 16.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (row.lastTimeMs > 0L) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = formatTimeShort(row.lastTimeMs),
+                        color = if (row.unreadCount > 0) c.accent else c.textMuted,
+                        fontSize = 12.sp,
+                        fontWeight = if (row.unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal
+                    )
                 }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        if (row.lastMsgIsMine && !row.isTyping && row.lastTimeMs > 0L) {
-                            WhatsAppTicks(
-                                state = row.lastMsgTick,
-                                sizeDp = 16.dp,
-                                overrideDefaultColor = c.textMuted
-                            )
-                        }
-                        Text(
-                            text = row.subtitle,
-                            color = if (row.isTyping) c.accent else c.textMuted,
-                            fontSize = 13.5.sp,
-                            fontWeight = if (row.isTyping) FontWeight.Medium else FontWeight.Normal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                    if (row.lastMsgIsMine && !row.isTyping && row.lastTimeMs > 0L) {
+                        WhatsAppTicks(
+                            state = row.lastMsgTick,
+                            sizeDp = 16.5.dp,
+                            overrideDefaultColor = c.textMuted
                         )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        if (row.isMuted) {
-                            Icon(Icons.AutoMirrored.Filled.VolumeOff, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(15.dp))
-                        }
-                        if (row.isPinned) {
-                            Icon(Icons.Filled.PushPin, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(14.dp))
-                        }
-                        if (row.unreadCount > 0) {
-                            Box(
-                                modifier = Modifier
-                                    .widthIn(min = 20.dp)
-                                    .height(20.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(c.accent)
-                                    .padding(horizontal = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(row.unreadCount.toString(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
+                    Text(
+                        text = row.subtitle,
+                        color = if (row.isTyping) c.accent else c.textMuted,
+                        fontSize = 14.sp,
+                        fontWeight = if (row.isTyping) FontWeight.Medium else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (row.isMuted) {
+                        Icon(Icons.AutoMirrored.Filled.VolumeOff, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(16.dp))
+                    }
+                    if (row.isPinned) {
+                        Icon(Icons.Filled.PushPin, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(15.dp))
+                    }
+                    if (row.unreadCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .widthIn(min = 21.dp)
+                                .height(21.dp)
+                                .clip(CircleShape)
+                                .background(c.accent)
+                                .padding(horizontal = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(row.unreadCount.toString(), color = if (c.isDark) Color(0xFF0B141A) else Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
         }
-        HorizontalDivider(color = c.border.copy(alpha = 0.35f), thickness = 0.5.dp, modifier = Modifier.padding(start = 77.dp))
     }
 }
 
 @Composable
-private fun StatusTabContent(
+private fun InstagramStatusTabContent(
     me: UserProfile?,
     profiles: List<UserProfile>,
     onOpenCreateStatus: () -> Unit,
@@ -737,60 +826,118 @@ private fun StatusTabContent(
         profiles.filter { it.id != me?.id && it.hasStatus }
     }
 
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 84.dp)
+    ) {
+        // Instagram horizontal Stories ring strip
         item {
-            Row(
+            LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable {
-                        if (me?.hasStatus == true) onViewStatus(me) else onOpenCreateStatus()
-                    }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(top = 8.dp, bottom = 14.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Box(modifier = Modifier.size(54.dp)) {
-                    UserAvatar(
-                        avatarUrl = me?.avatarUrl,
-                        size = 54.dp,
-                        modifier = if (me?.hasStatus == true) Modifier.border(2.5.dp, c.accent, CircleShape).padding(2.dp) else Modifier
-                    )
-                    if (me?.hasStatus != true) {
+                // Your Story bubble
+                item(key = "my_story") {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .width(74.dp)
+                            .clickable {
+                                if (me?.hasStatus == true) onViewStatus(me) else onOpenCreateStatus()
+                            }
+                    ) {
+                        Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+                            if (me?.hasStatus == true) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .border(2.8.dp, InstagramRingBrush, CircleShape)
+                                        .padding(4.dp)
+                                        .clip(CircleShape)
+                                        .background(c.bgPanel)
+                                        .padding(2.dp)
+                                ) {
+                                    UserAvatar(avatarUrl = me.avatarUrl, size = 60.dp)
+                                }
+                            } else {
+                                UserAvatar(avatarUrl = me?.avatarUrl, size = 64.dp)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .align(Alignment.BottomEnd)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF0095F6))
+                                    .border(2.dp, c.bgPanel, CircleShape)
+                                    .clickable { onOpenCreateStatus() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = "Add story", tint = Color.White, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            text = "Your story",
+                            color = c.textPrimary,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                // Contacts' Stories with Instagram gradient rings
+                items(othersWithStatus, key = { it.id }) { profile ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .width(74.dp)
+                            .clickable { onViewStatus(profile) }
+                    ) {
                         Box(
                             modifier = Modifier
-                                .size(20.dp)
-                                .align(Alignment.BottomEnd)
+                                .size(72.dp)
+                                .border(2.8.dp, InstagramRingBrush, CircleShape)
+                                .padding(4.dp)
                                 .clip(CircleShape)
-                                .background(c.accent)
-                                .border(2.dp, c.bgPanel, CircleShape),
+                                .background(c.bgPanel)
+                                .padding(2.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                            UserAvatar(avatarUrl = profile.avatarUrl, size = 60.dp)
                         }
-                    }
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("My status", color = c.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        text = if (me?.hasStatus == true) (me.noteText ?: "Photo update") else "Tap to add status update",
-                        color = c.textMuted,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                IconButton(onClick = onOpenCreateStatus) {
-                    Icon(Icons.Filled.Edit, contentDescription = "New status", tint = c.accent)
-                }
-                if (me?.hasStatus == true) {
-                    IconButton(onClick = onClearStatus) {
-                        Icon(Icons.Filled.DeleteOutline, contentDescription = "Delete status", tint = c.danger)
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            text = profile.realName.substringBefore(' '),
+                            color = c.textPrimary,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
             HorizontalDivider(color = c.headerDivider, thickness = 0.75.dp)
+        }
+
+        // My active story management strip
+        if (me?.hasStatus == true) {
+            item(key = "my_story_card") {
+                StoryFeedCard(
+                    profile = me,
+                    isMine = true,
+                    onClick = { onViewStatus(me) },
+                    onDelete = onClearStatus
+                )
+            }
+        }
+
+        item {
             Text(
-                text = "RECENT UPDATES",
+                text = "RECENT STORIES",
                 color = c.textMuted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -802,38 +949,393 @@ private fun StatusTabContent(
         if (othersWithStatus.isEmpty()) {
             item {
                 EmptyStatePanel(
-                    icon = Icons.Outlined.DonutLarge,
-                    title = "No recent updates",
-                    subtitle = "Status updates shared by your contacts will appear here."
+                    icon = Icons.Outlined.AutoAwesome,
+                    title = "No stories yet",
+                    subtitle = "Tap + on Your story to share a photo or text update with everyone."
                 )
             }
         } else {
-            items(othersWithStatus, key = { it.id }) { profile ->
-                Row(
+            items(othersWithStatus, key = { "card_${it.id}" }) { profile ->
+                StoryFeedCard(
+                    profile = profile,
+                    isMine = false,
+                    onClick = { onViewStatus(profile) },
+                    onDelete = null
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StoryFeedCard(
+    profile: UserProfile,
+    isMine: Boolean,
+    onClick: () -> Unit,
+    onDelete: (() -> Unit)?
+) {
+    val c = LocalXenonColors.current
+    val isImage = profile.noteSongTitle == "STATUS_IMAGE" && !profile.noteSongUrl.isNullOrBlank()
+    val cardBg = remember(profile.noteSongTitle) {
+        try {
+            if (!profile.noteSongTitle.isNullOrBlank() && profile.noteSongTitle.startsWith("#")) {
+                Color(android.graphics.Color.parseColor(profile.noteSongTitle))
+            } else Color(0xFF005C4B)
+        } catch (_: Exception) {
+            Color(0xFF005C4B)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .shadow(1.dp, RoundedCornerShape(16.dp), ambientColor = c.bubbleShadow, spotColor = c.bubbleShadow)
+            .clip(RoundedCornerShape(16.dp))
+            .background(c.bgInput)
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .border(2.dp, InstagramRingBrush, CircleShape)
+                    .padding(3.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                UserAvatar(avatarUrl = profile.avatarUrl, size = 32.dp)
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(if (isMine) "Your story" else profile.realName, color = c.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("@${profile.username}", color = c.textMuted, fontSize = 11.5.sp)
+            }
+            if (isMine && onDelete != null) {
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Outlined.Delete, contentDescription = "Delete story", tint = c.danger, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(175.dp)
+                .background(if (isImage) Color.Black else cardBg),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isImage) {
+                AsyncImage(
+                    model = profile.noteSongUrl,
+                    contentDescription = "Story image",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            if (!profile.noteText.isNullOrBlank()) {
+                Text(
+                    text = profile.noteText,
+                    color = Color.White,
+                    fontSize = if (isImage) 15.sp else 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onViewStatus(profile) }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    UserAvatar(
-                        avatarUrl = profile.avatarUrl,
-                        size = 50.dp,
-                        modifier = Modifier.border(2.5.dp, c.accent, CircleShape).padding(2.dp)
+                        .align(if (isImage) Alignment.BottomCenter else Alignment.Center)
+                        .padding(16.dp)
+                        .then(
+                            if (isImage) Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0x99000000))
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                            else Modifier
+                        )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdatesTabContent(
+    updateState: UpdateState,
+    onCheckUpdates: () -> Unit,
+    onDownloadUpdate: (UpdateInfo) -> Unit,
+    onInstallUpdate: () -> Unit
+) {
+    val c = LocalXenonColors.current
+    val editionLabel = if (BuildConfig.EDITION_KEY == "legacy") "Legacy Edition" else "Modern Edition"
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Top "Check for updates" card
+        item(key = "check_card") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(c.bgInput)
+                    .border(
+                        width = 1.dp,
+                        color = if (updateState.hasActionableUpdate) c.accent.copy(alpha = 0.6f) else c.border,
+                        shape = RoundedCornerShape(16.dp)
                     )
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(profile.realName, color = c.textPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.Medium)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(c.accent.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.SystemUpdate,
+                            contentDescription = null,
+                            tint = c.accent,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (profile.noteSongTitle == "STATUS_IMAGE") (profile.noteText ?: "Photo") else profile.noteText.orEmpty(),
+                            text = "Xenon v${BuildConfig.VERSION_NAME}",
+                            color = c.textPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = editionLabel,
                             color = c.textMuted,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            fontSize = 12.5.sp
                         )
                     }
                 }
+
+                when (updateState) {
+                    UpdateState.Idle -> {
+                        Text(
+                            "Tap Check Updates to look for new releases, fixes, and features.",
+                            color = c.textSecondary,
+                            fontSize = 13.sp
+                        )
+                    }
+                    UpdateState.Checking -> {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CircularProgressIndicator(color = c.accent, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("Checking GitHub releases...", color = c.textPrimary, fontSize = 13.sp)
+                        }
+                    }
+                    is UpdateState.UpToDate -> {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
+                            Text(
+                                "You're on the latest version (checked ${updateState.checkedAtLabel}).",
+                                color = c.accent,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                    is UpdateState.Available -> {
+                        Text(
+                            "Update available: v${updateState.info.versionName}",
+                            color = c.accent,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            updateState.info.notes,
+                            color = c.textPrimary,
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp
+                        )
+                    }
+                    is UpdateState.Downloading -> {
+                        val pct = updateState.progress?.let { (it * 100).toInt() }
+                        val downStr = AppUpdater.formatBytes(updateState.downloadedBytes).ifBlank { "0 KB" }
+                        val totStr = AppUpdater.formatBytes(updateState.totalBytes)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(if (pct != null) "Downloading... $pct%" else "Downloading...", color = c.textPrimary, fontSize = 12.5.sp)
+                            Text(if (totStr.isNotBlank()) "$downStr / $totStr" else downStr, color = c.textMuted, fontSize = 11.5.sp)
+                        }
+                        if (updateState.progress != null) {
+                            LinearProgressIndicator(
+                                progress = { updateState.progress },
+                                color = c.accent,
+                                trackColor = c.border,
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                color = c.accent,
+                                trackColor = c.border,
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                            )
+                        }
+                    }
+                    is UpdateState.ReadyToInstall -> {
+                        Text(
+                            "v${updateState.info.versionName} downloaded and verified. Tap Install Update to finish.",
+                            color = c.accent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    is UpdateState.NeedsInstallPermission -> {
+                        Text(
+                            "Enable \"Install unknown apps\" for Xenon, then return and tap Allow & Install.",
+                            color = Color(0xFFF59E0B),
+                            fontSize = 12.5.sp
+                        )
+                    }
+                    is UpdateState.Error -> {
+                        Text(updateState.message, color = c.danger, fontSize = 12.5.sp)
+                    }
+                }
+
+                when (updateState) {
+                    is UpdateState.Available -> {
+                        Button(
+                            onClick = { onDownloadUpdate(updateState.info) },
+                            colors = ButtonDefaults.buttonColors(containerColor = c.accent),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Update to v${updateState.info.versionName}", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                    }
+                    is UpdateState.ReadyToInstall -> {
+                        Button(
+                            onClick = onInstallUpdate,
+                            colors = ButtonDefaults.buttonColors(containerColor = c.accent),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Install Update", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                    }
+                    is UpdateState.NeedsInstallPermission -> {
+                        Button(
+                            onClick = onInstallUpdate,
+                            colors = ButtonDefaults.buttonColors(containerColor = c.accent),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Allow & Install", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                    }
+                    UpdateState.Checking, is UpdateState.Downloading -> {}
+                    else -> {
+                        Button(
+                            onClick = onCheckUpdates,
+                            colors = ButtonDefaults.buttonColors(containerColor = c.accent),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Check for updates", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                    }
+                }
             }
+        }
+
+        item(key = "history_header") {
+            Text(
+                text = "VERSION HISTORY",
+                color = c.textMuted,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.9.sp,
+                modifier = Modifier.padding(top = 6.dp, start = 4.dp)
+            )
+        }
+
+        items(XenonVersionHistory, key = { it.version }) { entry ->
+            val isCurrent = BuildConfig.VERSION_NAME.startsWith(entry.version)
+            VersionHistoryCard(entry = entry, isCurrent = isCurrent)
+        }
+    }
+}
+
+@Composable
+private fun VersionHistoryCard(entry: VersionChangelogEntry, isCurrent: Boolean) {
+    val c = LocalXenonColors.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(c.bgInput)
+            .border(
+                width = 1.dp,
+                color = if (isCurrent) c.accent.copy(alpha = 0.55f) else c.border,
+                shape = RoundedCornerShape(14.dp)
+            )
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "v${entry.version}",
+                    color = c.accent,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                if (isCurrent) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(c.accent.copy(alpha = 0.2f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text("CURRENT", color = c.accent, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+                    }
+                }
+            }
+            Text(entry.date, color = c.textMuted, fontSize = 11.5.sp)
+        }
+
+        Text(entry.title, color = c.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+
+        if (entry.added.isNotEmpty()) {
+            ChangelogSection(label = "ADDED", color = c.accent, items = entry.added)
+        }
+        if (entry.removed.isNotEmpty()) {
+            ChangelogSection(label = "REMOVED", color = c.danger, items = entry.removed)
+        }
+        if (entry.fixed.isNotEmpty()) {
+            ChangelogSection(label = "FIXED", color = Color(0xFF34B7F1), items = entry.fixed)
+        }
+    }
+}
+
+@Composable
+private fun ChangelogSection(label: String, color: Color, items: List<String>) {
+    val c = LocalXenonColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(
+            text = label,
+            color = color,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.7.sp
+        )
+        items.forEach { line ->
+            Text(
+                text = "• $line",
+                color = c.textSecondary,
+                fontSize = 12.5.sp,
+                lineHeight = 17.5.sp
+            )
         }
     }
 }

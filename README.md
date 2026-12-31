@@ -4,14 +4,22 @@
 
 To give every phone the best possible experience without sacrificing features, Xenon ships in **two separate, purpose-tuned release editions** compiled from the same unified codebase:
 
-## Direct APK Downloads (v1.4.0)
+## Direct APK Downloads (v1.5.0)
 
-**Both editions install and run on Android 7.0 through Android 15 (`minSdk 24`, `armeabi-v7a` + `arm64-v8a`)** — including the **Vivo Y91**! The difference is strictly how each build is tuned for memory, image fidelity, caching, and responsiveness:
+**Both editions install and run on Android 7.0 through Android 15 (`minSdk 24`, `armeabi-v7a` + `arm64-v8a`)** — including the **Vivo Y91**! Both builds now have **100% identical features and animations**; Legacy only tunes memory/image/cache limits for older devices:
 
-- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.4.0-Legacy-OldDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.4.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
-- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.4.0-Modern-NewDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.4.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
+- **Legacy Edition (Optimized for Old / Low-RAM Devices like Vivo Y91):** [Download `Xenon-v1.5.0-Legacy-OldDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.5.0-Legacy-OldDevices.apk) · [Full Description](docs/LEGACY_EDITION.md)
+- **Modern Edition (Optimized for New / High-Spec Devices, still runs on Android 7.0+):** [Download `Xenon-v1.5.0-Modern-NewDevices.apk`](https://raw.githubusercontent.com/azasticmaxxer/xenon-android/main/releases/Xenon-v1.5.0-Modern-NewDevices.apk) · [Full Description](docs/MODERN_EDITION.md)
 
-> **Already on `v1.3.0`?** Open **Profile & Settings → App Updates** inside Xenon to download and install `v1.4.0` right from the app!
+> **Already on `v1.3.0` or `v1.4.0`?** Open **Profile & Settings → App Updates** (or the new **Updates** tab after updating) to download and install right inside Xenon!
+
+### What's New in v1.5.0
+- **1:1 WhatsApp-Style UI Mask:** Exact WhatsApp Android header, bottom tabs, rounded pill search bar, filter chips (`All` / `Unread` / `Online`), chat row proportions, **vector doodle wallpaper**, speech-bubble tails, inline timestamps, vector double ticks (`SENT` / `DELIVERED` / `READ`), and floating pill composer bar.
+- **Floating Green Action Button (FAB):** Tap the rounded-square green button on Chats to pick any contact or jump into Global Chat; tap the camera FAB on Status to post a story.
+- **Instagram-Style Status Tab:** Horizontal scrollable Stories strip with vibrant gradient rings, `Your story` `+` badge, story preview cards, and a full-screen Story Viewer with gradient header scrim and `@username`.
+- **Dedicated Updates Tab:** Top **Check for updates** card (with live download progress bar & one-tap install) plus complete **Version History** (`v1.5.0` → `v1.0.0`) showing **Added**, **Removed**, and **Fixed** for every release.
+- **Calls Removed for Now:** Removed voice & video call buttons and call overlay from chats.
+- **Identical Animations on Legacy & Modern:** Enabled crossfade and full animation parity on both editions.
 
 ### What's New in v1.4.0
 - **Exact WhatsApp-Style Double Ticks (`SENT` / `DELIVERED` / `READ`):** Custom vector-drawn overlapping checkmarks inside every outgoing bubble **and** inline in the chat list—with smooth animated transition to WhatsApp blue (`#53BDEB` dark / `#34B7F1` light).

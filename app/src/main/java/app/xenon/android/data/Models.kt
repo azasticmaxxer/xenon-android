@@ -197,8 +197,112 @@ data class ActiveCall(
     val isVideo: Boolean
 )
 
-enum class MainTab { CHATS, STATUS, STARRED, ARCHIVED }
+enum class MainTab { CHATS, STATUS, STARRED, UPDATES, ARCHIVED }
 enum class ChatFilter { ALL, UNREAD, ONLINE }
+
+data class VersionChangelogEntry(
+    val version: String,
+    val date: String,
+    val title: String,
+    val added: List<String> = emptyList(),
+    val removed: List<String> = emptyList(),
+    val fixed: List<String> = emptyList()
+)
+
+val XenonVersionHistory: List<VersionChangelogEntry> = listOf(
+    VersionChangelogEntry(
+        version = "1.5.0",
+        date = "Dec 31, 2026",
+        title = "WhatsApp UI Mask, Instagram Status & Updates Tab",
+        added = listOf(
+            "1:1 WhatsApp-style layout, proportions, doodle wallpaper, bubble tails, and ticks",
+            "Floating green action button (FAB) to start a new chat or open Global Chat",
+            "Instagram-style Status tab with horizontal gradient story rings & story cards",
+            "Dedicated Updates tab with Check for Updates at top and full version history below",
+            "Full animation parity between Legacy and Modern editions"
+        ),
+        removed = listOf(
+            "Voice & Video Call buttons and call overlay (removed for now)"
+        ),
+        fixed = listOf(
+            "Long-press message menu and selection highlight polish",
+            "Consistent crossfade image transitions on Legacy devices",
+            "Exact WhatsApp dark/light color balance and inline timestamps"
+        )
+    ),
+    VersionChangelogEntry(
+        version = "1.4.0",
+        date = "Dec 30, 2026",
+        title = "Formal Redesign & Vector Ticks",
+        added = listOf(
+            "Vector-drawn overlapping double ticks (SENT / DELIVERED / READ blue)",
+            "Animated 3-dot typing indicator bubble inside chats",
+            "Waveform voice message player and animated poll progress bars",
+            "Morphing Mic ↔ Send button with pulsing record timer"
+        ),
+        fixed = listOf(
+            "Formal elevation, dividers, and rounded dialog polish",
+            "Smooth slide transitions when opening and closing conversations"
+        )
+    ),
+    VersionChangelogEntry(
+        version = "1.3.0",
+        date = "Dec 30, 2026",
+        title = "Built-In In-App Self-Updater",
+        added = listOf(
+            "Native GitHub Releases update checker with edition filtering",
+            "Streaming APK download with live % and MB progress bar",
+            "In-place APK installer via FileProvider with ZIP header validation",
+            "Avatar notification dot when a newer version is available"
+        )
+    ),
+    VersionChangelogEntry(
+        version = "1.2.0",
+        date = "Dec 30, 2026",
+        title = "Unified Username + Password Auth",
+        added = listOf(
+            "Password-locked Username + Password login & auto-signup via Supabase Auth",
+            "Show/hide password toggle and remembered last username"
+        ),
+        removed = listOf(
+            "Google Sign-In and androidx.browser OAuth dependency"
+        ),
+        fixed = listOf(
+            "Cleaner error messages for wrong password and Supabase email settings"
+        )
+    ),
+    VersionChangelogEntry(
+        version = "1.1.0",
+        date = "Dec 29, 2026",
+        title = "Power Messaging Update",
+        added = listOf(
+            "Swipe-to-reply with haptics and double-tap heart reactions",
+            "Pinned messages banner, jump-to-quote highlight, and rich text formatting",
+            "Voice note playback speed (1x / 1.5x / 2x), 5 wallpapers, and text size setting",
+            "Per-chat drafts, local notifications, Share Target, and chat transcript export",
+            "Searchable Starred tab, message info timestamps, and live Realtime status dot"
+        )
+    ),
+    VersionChangelogEntry(
+        version = "1.0.1",
+        date = "Dec 27, 2026",
+        title = "Universal Android 7–15 Compatibility",
+        fixed = listOf(
+            "Enabled minSdk 24 and both armeabi-v7a + arm64-v8a on Modern Edition",
+            "Fixed Modern Edition install failure on Vivo Y91 (Android 8.1)"
+        )
+    ),
+    VersionChangelogEntry(
+        version = "1.0.0",
+        date = "Dec 26, 2026",
+        title = "Initial Native Android Release",
+        added = listOf(
+            "Native Kotlin + Jetpack Compose client connected to live Supabase backend",
+            "Global Chat, private DMs, polls, GIFs, media uploads, voice notes, and status updates",
+            "Separate Legacy (low-RAM) and Modern (high-spec) tuned editions"
+        )
+    )
+)
 
 val StatusThemeColors = listOf(
     0xFF005C4BL,
