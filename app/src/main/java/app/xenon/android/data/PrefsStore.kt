@@ -121,7 +121,8 @@ class PrefsStore(context: Context) {
                 noVibrateChats = strSet("noVibrateChats"),
                 disappearingMs = disappearingMap,
                 clearedAt = clearedMap,
-                pinnedMessages = pinnedMsgMap
+                pinnedMessages = pinnedMsgMap,
+                seenMessages = strSet("seenMessages")
             )
         } catch (_: Exception) {
             ChatPrefs()
@@ -151,6 +152,7 @@ class PrefsStore(context: Context) {
             put("pinnedMessages", JSONObject().apply {
                 chatPrefs.pinnedMessages.forEach { (k, v) -> put(k, v) }
             })
+            put("seenMessages", JSONArray(chatPrefs.seenMessages.toList()))
         }
         prefs.edit().putString("xenon_wa_prefs_$userId", j.toString()).apply()
     }

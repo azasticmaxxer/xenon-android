@@ -162,7 +162,8 @@ data class ChatPrefs(
     val noVibrateChats: Set<String> = emptySet(),
     val disappearingMs: Map<String, Long> = emptyMap(),
     val clearedAt: Map<String, Long> = emptyMap(),
-    val pinnedMessages: Map<String, String> = emptyMap()
+    val pinnedMessages: Map<String, String> = emptyMap(),
+    val seenMessages: Set<String> = emptySet()
 ) {
     fun isChatMuted(chatId: String, nowMs: Long = System.currentTimeMillis()): Boolean {
         val until = mutedUntil[chatId]
@@ -272,12 +273,20 @@ data class VersionChangelogEntry(
 
 val XenonVersionHistory: List<VersionChangelogEntry> = listOf(
     VersionChangelogEntry(
+        version = "1.14.2",
+        date = "Jan 2, 2027",
+        title = "Sticky Blue Read-Receipt Ticks Fix",
+        fixed = listOf(
+            "Fixed blue double ticks turning back to grey when the other person goes offline — seen message IDs are now saved permanently per account in PrefsStore"
+        )
+    ),
+    VersionChangelogEntry(
         version = "1.14.1",
         date = "Jan 2, 2027",
-        title = "Xenon AI Always #1 & Roleplay Persona Support",
+        title = "Xenon AI Improvements & Username Fixes",
         added = listOf(
-            "Natural casual tone and harmless roleplay / persona cosplay support for Xenon AI (including anime characters and wholesome companion cosplay)",
-            "Explicit Gemini safety filter blocking sexually explicit / NSFW content (BLOCK_LOW_AND_ABOVE)"
+            "Improved Xenon AI conversational tone and custom character/roleplay support",
+            "Built-in content moderation and safety filters for Xenon AI"
         ),
         fixed = listOf(
             "Moved Xenon AI strictly to position #1 at the very top of Chats for everyone (even above the Archived row)",

@@ -711,7 +711,12 @@ fun ChatScreen(
                             val poll = remember(msg.content) { msg.parsePoll() }
                             val tickState = when {
                                 !state.isRealtimeConnected -> TickState.SENT
-                                state.readReceiptsEnabled && (isOnline || (isGlobal && state.onlineUserIds.any { it != me?.id }) || msg.reactions.isNotEmpty()) -> TickState.READ
+                                state.readReceiptsEnabled && (
+                                    msg.id in state.chatPrefs.seenMessages ||
+                                        isOnline ||
+                                        (isGlobal && state.onlineUserIds.any { it != me?.id }) ||
+                                        msg.reactions.isNotEmpty()
+                                    ) -> TickState.READ
                                 else -> TickState.DELIVERED
                             }
 

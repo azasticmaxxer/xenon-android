@@ -99,10 +99,10 @@ fun MainScreen(
     val globalTyping = remember(state.typingMap) {
         state.typingMap.values.any { it.target == "global" }
     }
-    val globalTick = remember(state.isRealtimeConnected, state.onlineUserIds, me?.id, globalLastMsg) {
+    val globalTick = remember(state.isRealtimeConnected, state.onlineUserIds, me?.id, globalLastMsg, state.chatPrefs.seenMessages) {
         when {
             !state.isRealtimeConnected -> TickState.SENT
-            globalLastMsg != null && (globalLastMsg.reactions.isNotEmpty() || state.onlineUserIds.any { it != me?.id }) -> TickState.READ
+            globalLastMsg != null && (globalLastMsg.id in state.chatPrefs.seenMessages || globalLastMsg.reactions.isNotEmpty() || state.onlineUserIds.any { it != me?.id }) -> TickState.READ
             else -> TickState.DELIVERED
         }
     }
@@ -128,7 +128,7 @@ fun MainScreen(
                 val isLastMine = last != null && last.senderId == me?.id
                 val tick = when {
                     !state.isRealtimeConnected -> TickState.SENT
-                    last != null && (isOnline || last.reactions.isNotEmpty()) -> TickState.READ
+                    last != null && (last.id in state.chatPrefs.seenMessages || isOnline || last.reactions.isNotEmpty()) -> TickState.READ
                     else -> TickState.DELIVERED
                 }
                 ChatListRow(

@@ -1662,11 +1662,31 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
         }
     }
 
+    private fun markSeenForOnlinePeers(onlineUserIds: Set<String>) {
+        val s = _state.value
+        val meId = s.currentUser?.id ?: return
+        if (onlineUserIds.isEmpty()) return
+        val newlySeen = s.messages.asSequence()
+            .filter { m ->
+                m.senderId == meId &&
+                    m.id !in s.chatPrefs.seenMessages &&
+                    (m.receiverId != null && m.receiverId in onlineUserIds || m.receiverId == null && onlineUserIds.any { it != meId })
+            }
+            .map { it.id }
+            .toSet()
+        if (newlySeen.isNotEmpty()) {
+            mutatePrefs { p -> p.copy(seenMessages = p.seenMessages + newlySeen) }
+        }
+    }
+
     override fun onPresenceSync(onlineUserIds: Set<String>) {
         _state.update { it.copy(onlineUserIds = onlineUserIds) }
+        markSeenForOnlinePeers(onlineUserIds)
     }
 
     override fun onPresenceLeave(userId: String) {
+        // Ensure any messages already sent while this peer was online stay marked seen
+        markSeenForOnlinePeers(setOf(userId))
         val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         _state.update { it.copy(lastSeenMap = it.lastSeenMap + (userId to "last seen today at $time")) }
     }
