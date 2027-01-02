@@ -32,7 +32,7 @@ class SupabaseClient(
     val apiKey: String = BuildConfig.SUPABASE_PUBLISHABLE_KEY
     private val giphyKey: String = BuildConfig.GIPHY_API_KEY
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
-    private val usernameRegex = Regex("^[a-z0-9_]{3,20}$")
+    private val usernameRegex = Regex("^[a-z0-9_.]{3,20}$")
 
     suspend fun signInOrCreateWithUsername(rawUsername: String, password: String): Result<AuthSession> =
         withContext(Dispatchers.IO) {
@@ -40,7 +40,7 @@ class SupabaseClient(
                 val displayName = rawUsername.trim().removePrefix("@").trim()
                 val cleanUser = displayName.lowercase()
                 require(usernameRegex.matches(cleanUser)) {
-                    "Username must be 3–20 characters (letters, numbers, or _)."
+                    "Username must be 3–20 characters (letters, numbers, . or _)."
                 }
                 require(password.length >= 6) {
                     "Password must be at least 6 characters."
@@ -187,8 +187,10 @@ class SupabaseClient(
                 val text = resp.body?.string().orEmpty()
                 if (!resp.isSuccessful) {
                     val lower = text.lowercase()
-                    if (resp.code == 400 && lower.contains("email") && lower.contains("invalid") && body.has("email")) {
-                        // Fallback for legacy accounts whose stored email string fails Supabase validation
+                    val emailBlocked = (resp.code == 400 && lower.contains("email") && lower.contains("invalid")) ||
+                        resp.code == 429 || lower.contains("rate limit")
+                    if (emailBlocked && body.has("email")) {
+                        // Fallback for legacy invalid emails or Supabase free-tier email rate limits
                         body.remove("email")
                         if (body.length() > 0) {
                             val retryReq = Request.Builder()

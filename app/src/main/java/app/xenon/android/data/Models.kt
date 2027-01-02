@@ -272,6 +272,20 @@ data class VersionChangelogEntry(
 
 val XenonVersionHistory: List<VersionChangelogEntry> = listOf(
     VersionChangelogEntry(
+        version = "1.14.1",
+        date = "Jan 2, 2027",
+        title = "Xenon AI Always #1 & Roleplay Persona Support",
+        added = listOf(
+            "Natural casual tone and harmless roleplay / persona cosplay support for Xenon AI (including anime characters and wholesome companion cosplay)",
+            "Explicit Gemini safety filter blocking sexually explicit / NSFW content (BLOCK_LOW_AND_ABOVE)"
+        ),
+        fixed = listOf(
+            "Moved Xenon AI strictly to position #1 at the very top of Chats for everyone (even above the Archived row)",
+            "Added fallback when Supabase returns HTTP 429 email rate limit on username changes (updates auth metadata + profiles.username directly)",
+            "Allowed fullstop/period (.) inside usernames (letters, numbers, . or _)"
+        )
+    ),
+    VersionChangelogEntry(
         version = "1.14.0",
         date = "Dec 31, 2026",
         title = "Xenon AI, @Xenon Mentions, Clear Ticks & Username Bug Fix",

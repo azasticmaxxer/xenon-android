@@ -529,7 +529,33 @@ fun MainScreen(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(bottom = 84.dp)
                         ) {
-                            // Archived row at top of Chats (just like WhatsApp)
+                            val showAi = tab == MainTab.CHATS &&
+                                (state.searchQuery.isBlank() || "xenon ai".contains(state.searchQuery.lowercase()))
+                            if (showAi) {
+                                val lastAi = state.aiMessages.lastOrNull()
+                                item(key = XenonAiConstants.CHAT_ID) {
+                                    ChatRowItem(
+                                        row = ChatListRow(
+                                            id = XenonAiConstants.CHAT_ID,
+                                            name = XenonAiConstants.DISPLAY_NAME,
+                                            subtitle = if (state.isAiThinking) "thinking..." else (lastAi?.content?.take(60) ?: "Ask anything or mention @Xenon in any chat"),
+                                            avatarUrl = null,
+                                            lastTimeMs = lastAi?.createdAtMs ?: 0L,
+                                            unreadCount = 0,
+                                            isOnline = true,
+                                            isTyping = state.isAiThinking,
+                                            isPinned = true,
+                                            isMuted = false,
+                                            isGlobal = false,
+                                            lastMsgIsMine = false,
+                                            lastMsgTick = TickState.READ
+                                        ),
+                                        onClick = { onOpenChat(XenonAiConstants.CHAT_ID) }
+                                    )
+                                }
+                            }
+
+                            // Archived row directly below Xenon AI
                             if (tab == MainTab.CHATS && state.chatPrefs.archived.isNotEmpty()) {
                                 item(key = "archived_shortcut") {
                                     Row(
@@ -560,32 +586,6 @@ fun MainScreen(
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
-                                }
-                            }
-
-                            val showAi = tab == MainTab.CHATS &&
-                                (state.searchQuery.isBlank() || "xenon ai".contains(state.searchQuery.lowercase()))
-                            if (showAi) {
-                                val lastAi = state.aiMessages.lastOrNull()
-                                item(key = XenonAiConstants.CHAT_ID) {
-                                    ChatRowItem(
-                                        row = ChatListRow(
-                                            id = XenonAiConstants.CHAT_ID,
-                                            name = XenonAiConstants.DISPLAY_NAME,
-                                            subtitle = if (state.isAiThinking) "thinking..." else (lastAi?.content?.take(60) ?: "Ask anything or mention @Xenon in any chat"),
-                                            avatarUrl = null,
-                                            lastTimeMs = lastAi?.createdAtMs ?: 0L,
-                                            unreadCount = 0,
-                                            isOnline = true,
-                                            isTyping = state.isAiThinking,
-                                            isPinned = true,
-                                            isMuted = false,
-                                            isGlobal = false,
-                                            lastMsgIsMine = false,
-                                            lastMsgTick = TickState.READ
-                                        ),
-                                        onClick = { onOpenChat(XenonAiConstants.CHAT_ID) }
-                                    )
                                 }
                             }
 

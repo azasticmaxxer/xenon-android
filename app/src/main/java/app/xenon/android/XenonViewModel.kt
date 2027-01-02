@@ -1016,8 +1016,8 @@ class XenonViewModel(app: Application) : AndroidViewModel(app), RealtimeCallback
             onComplete(false, "Change username, password, or both first.")
             return
         }
-        if (changingUser && !Regex("^[a-z0-9_]{3,20}$").matches(cleanUserInput)) {
-            onComplete(false, "Username must be 3–20 characters (letters, numbers, or _).")
+        if (changingUser && !Regex("^[a-z0-9_.]{3,20}$").matches(cleanUserInput)) {
+            onComplete(false, "Username must be 3–20 characters (letters, numbers, . or _).")
             return
         }
         if (changingUser && _state.value.profiles.any { it.id != me.id && it.username.equals(cleanUserInput, ignoreCase = true) }) {
